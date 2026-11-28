@@ -67,11 +67,11 @@ func (s *Service) createProcurementForSingleOrder(order *procurementdomain.Local
 	item := order.Items[0]
 
 	// 查找商品映射
-	connectionID, found, err := s.mappingRepo.FindConnectionID(item.ProductID)
+	connectionID, externalProductID, err := s.mappingRepo.FindUpstreamProduct(item.ProductID)
 	if err != nil {
 		return fmt.Errorf("lookup product mapping: %w", err)
 	}
-	if !found {
+	if connectionID == 0 {
 		return fmt.Errorf("no product mapping for product %d", item.ProductID)
 	}
 
@@ -83,6 +83,11 @@ func (s *Service) createProcurementForSingleOrder(order *procurementdomain.Local
 		LocalSellAmount: order.TotalAmount,
 		Currency:        order.Currency,
 		TraceID:         uuid.NewString(),
+	}
+
+	if externalProductID != "" {
+		procOrder.ExternalProductID = externalProductID
+		procOrder.PurchaseQuantity = item.Quantity
 	}
 
 	if err := s.procRepo.Create(procOrder); err != nil {

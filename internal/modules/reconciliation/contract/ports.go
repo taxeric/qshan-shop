@@ -33,6 +33,10 @@ type UpstreamOrderReader interface {
 	Get(ctx context.Context, upstreamOrderID uint) (*UpstreamOrder, error)
 }
 
+type OrderCodeLookup interface {
+	GetByCode(ctx context.Context, code, currency string) (*UpstreamOrder, error)
+}
+
 type Enqueuer interface {
 	Enqueue(jobID uint) error
 }

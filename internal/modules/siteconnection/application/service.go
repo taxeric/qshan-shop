@@ -81,16 +81,29 @@ func (s *Service) Create(input CreateInput) (*siteconnectiondomain.Connection, e
 	if strings.TrimSpace(input.Name) == "" || strings.TrimSpace(input.BaseURL) == "" {
 		return nil, siteconnectioncontract.ErrInvalid
 	}
-	if strings.TrimSpace(input.ApiKey) == "" || strings.TrimSpace(input.ApiSecret) == "" {
-		return nil, siteconnectioncontract.ErrInvalid
-	}
-
 	protocol := strings.TrimSpace(input.Protocol)
 	if protocol == "" {
 		protocol = constants.ConnectionProtocolDujiaoNext
 	}
 
-	encryptedSecret, err := crypto.Encrypt(s.encryptKey, input.ApiSecret)
+	baseURL := strings.TrimRight(strings.TrimSpace(input.BaseURL), "/")
+	apiKey, apiSecret := strings.TrimSpace(input.ApiKey), input.ApiSecret
+	switch protocol {
+	case constants.ConnectionProtocolCanboso:
+		if apiKey == "" || !upstream.ValidCanbosoBaseURL(baseURL) {
+			return nil, siteconnectioncontract.ErrInvalid
+		}
+		apiKey, apiSecret = "", apiKey
+		input.CallbackURL = ""
+		input.CategoryMarkups = nil
+	case constants.ConnectionProtocolDujiaoNext:
+		if apiKey == "" || strings.TrimSpace(apiSecret) == "" {
+			return nil, siteconnectioncontract.ErrInvalid
+		}
+	default:
+		return nil, siteconnectioncontract.ErrInvalid
+	}
+	encryptedSecret, err := crypto.Encrypt(s.encryptKey, apiSecret)
 	if err != nil {
 		return nil, err
 	}
@@ -111,8 +124,8 @@ func (s *Service) Create(input CreateInput) (*siteconnectiondomain.Connection, e
 
 	conn := &siteconnectiondomain.Connection{
 		Name:               strings.TrimSpace(input.Name),
-		BaseURL:            strings.TrimRight(strings.TrimSpace(input.BaseURL), "/"),
-		ApiKey:             strings.TrimSpace(input.ApiKey),
+		BaseURL:            baseURL,
+		ApiKey:             apiKey,
 		ApiSecret:          encryptedSecret,
 		Protocol:           protocol,
 		CallbackURL:        strings.TrimSpace(input.CallbackURL),
@@ -148,6 +161,21 @@ func (s *Service) Update(id uint, input UpdateInput) (*siteconnectiondomain.Conn
 	prevRoundingMode := conn.PriceRoundingMode
 	prevCategoryMarkups := conn.CategoryMarkups
 
+	protocol := strings.TrimSpace(input.Protocol)
+	isCanboso := conn.Protocol == constants.ConnectionProtocolCanboso
+	if protocol != "" && protocol != conn.Protocol && (isCanboso || protocol == constants.ConnectionProtocolCanboso) {
+		return nil, siteconnectioncontract.ErrInvalid
+	}
+	if isCanboso {
+		newBaseURL := strings.TrimRight(strings.TrimSpace(input.BaseURL), "/")
+		if newBaseURL != "" && newBaseURL != conn.BaseURL {
+			return nil, siteconnectioncontract.ErrInvalid
+		}
+		input.ApiSecret = strings.TrimSpace(input.ApiKey)
+		input.ApiKey = ""
+		input.CallbackURL = ""
+	}
+
 	if strings.TrimSpace(input.Name) != "" {
 		conn.Name = strings.TrimSpace(input.Name)
 	}
@@ -164,8 +192,8 @@ func (s *Service) Update(id uint, input UpdateInput) (*siteconnectiondomain.Conn
 		}
 		conn.ApiSecret = encrypted
 	}
-	if strings.TrimSpace(input.Protocol) != "" {
-		conn.Protocol = strings.TrimSpace(input.Protocol)
+	if protocol != "" {
+		conn.Protocol = protocol
 	}
 	if input.CallbackURL != "" {
 		conn.CallbackURL = strings.TrimSpace(input.CallbackURL)

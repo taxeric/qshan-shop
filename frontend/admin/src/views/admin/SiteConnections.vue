@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { adminAPI } from '@/api/admin'
 import type { AdminSiteConnection } from '@/api/types'
@@ -45,6 +45,16 @@ const form = reactive({
   auto_sync_price: 'false',
 })
 const reapplyingId = ref<number | null>(null)
+const canbosoBaseURL = 'https://canboso.com'
+const isCanboso = computed(() => form.protocol === 'canboso')
+watch(() => form.protocol, (protocol, previous) => {
+  if (isEditing.value) return
+  if (protocol === 'canboso' && !form.base_url) {
+    form.base_url = canbosoBaseURL
+  } else if (previous === 'canboso' && form.base_url === canbosoBaseURL) {
+    form.base_url = ''
+  }
+})
 
 // 按上游分类加价：键为上游分类 ID，值为输入框内容（空表示沿用默认加价）
 interface UpstreamCategoryItem {
@@ -112,7 +122,9 @@ const loadUpstreamCategories = async () => {
 const siteConnectionSchema = {
   name: [rules.required()],
   base_url: [rules.required(), rules.url()],
-  api_key: [rules.required()],
+  api_key: [(value: unknown) => isCanboso.value && isEditing.value
+    ? true
+    : rules.required(t('siteConnections.form.apiKeyRequired'))(value)],
 }
 const { errors, validate, clearErrors } = useFormValidation(siteConnectionSchema)
 
@@ -302,8 +314,11 @@ const handleSubmit = async () => {
 const handlePing = async (conn: AdminSiteConnection) => {
   pingingId.value = conn.id
   try {
-    await adminAPI.pingSiteConnection(conn.id)
-    notifySuccess(t('siteConnections.ping.success'))
+    const { data } = await adminAPI.pingSiteConnection(conn.id)
+    const result = data.data as { balance?: string; currency?: string } | null
+    notifySuccess(conn.protocol === 'canboso' && result?.balance != null && result.currency
+      ? t('siteConnections.ping.walletBalance', result)
+      : t('siteConnections.ping.success'))
     fetchConnections(pagination.page)
   } catch (err: any) {
     notifyError(t('siteConnections.ping.failed') + ': ' + (err?.response?.data?.message || err?.message || ''))
@@ -492,32 +507,38 @@ onMounted(() => {
               <Input v-model="form.name" required :placeholder="t('siteConnections.form.namePlaceholder')" />
               <p v-if="errors.name" class="text-xs text-destructive mt-1">{{ errors.name }}</p>
             </div>
-            <div class="md:col-span-2">
-              <label class="mb-1.5 block text-xs font-medium text-muted-foreground">{{ t('siteConnections.form.baseUrl') }}</label>
-              <Input v-model="form.base_url" required :placeholder="t('siteConnections.form.baseUrlPlaceholder')" />
-              <p v-if="errors.base_url" class="text-xs text-destructive mt-1">{{ errors.base_url }}</p>
-            </div>
-            <div>
-              <label class="mb-1.5 block text-xs font-medium text-muted-foreground">{{ t('siteConnections.form.apiKey') }}</label>
-              <Input v-model="form.api_key" :placeholder="t('siteConnections.form.apiKeyPlaceholder')" />
-              <p v-if="errors.api_key" class="text-xs text-destructive mt-1">{{ errors.api_key }}</p>
-            </div>
-            <div>
-              <label class="mb-1.5 block text-xs font-medium text-muted-foreground">{{ t('siteConnections.form.apiSecret') }}</label>
-              <Input v-model="form.api_secret" type="password" :placeholder="t('siteConnections.form.apiSecretPlaceholder')" />
-            </div>
             <div>
               <label class="mb-1.5 block text-xs font-medium text-muted-foreground">{{ t('siteConnections.form.protocol') }}</label>
-              <Select v-model="form.protocol">
+              <Select v-model="form.protocol" :disabled="isEditing">
                 <SelectTrigger class="h-9 w-full">
                   <SelectValue :placeholder="t('siteConnections.form.protocolPlaceholder')" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="dujiao-next">dujiao-next</SelectItem>
+                  <SelectItem value="canboso">Canboso</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div>
+              <label class="mb-1.5 block text-xs font-medium text-muted-foreground">{{ t('siteConnections.form.baseUrl') }}</label>
+              <Input v-model="form.base_url" :readonly="isCanboso && isEditing" required :placeholder="t('siteConnections.form.baseUrlPlaceholder')" />
+              <p v-if="errors.base_url" class="text-xs text-destructive mt-1">{{ errors.base_url }}</p>
+            </div>
+            <div>
+              <label class="mb-1.5 block text-xs font-medium text-muted-foreground">{{ t(isCanboso ? 'siteConnections.form.buyerKey' : 'siteConnections.form.apiKey') }}</label>
+              <Input
+                v-model="form.api_key"
+                :type="isCanboso ? 'password' : 'text'"
+                :autocomplete="isCanboso ? 'new-password' : undefined"
+                :placeholder="t(isCanboso && isEditing ? 'siteConnections.form.buyerKeyKeep' : 'siteConnections.form.apiKeyPlaceholder')"
+              />
+              <p v-if="errors.api_key" class="text-xs text-destructive mt-1">{{ errors.api_key }}</p>
+            </div>
+            <div v-if="!isCanboso">
+              <label class="mb-1.5 block text-xs font-medium text-muted-foreground">{{ t('siteConnections.form.apiSecret') }}</label>
+              <Input v-model="form.api_secret" type="password" :placeholder="t('siteConnections.form.apiSecretPlaceholder')" />
+            </div>
+            <div v-if="!isCanboso">
               <label class="mb-1.5 block text-xs font-medium text-muted-foreground">{{ t('siteConnections.form.callbackUrl') }}</label>
               <Input v-model="form.callback_url" :placeholder="t('siteConnections.form.callbackUrlPlaceholder')" />
             </div>
@@ -575,7 +596,7 @@ onMounted(() => {
               </div>
             </div>
 
-            <div class="mt-4">
+            <div v-if="!isCanboso" class="mt-4">
               <div class="flex items-center justify-between gap-2">
                 <label class="block text-xs font-medium text-muted-foreground">{{ t('siteConnections.form.categoryMarkups') }}</label>
                 <Button

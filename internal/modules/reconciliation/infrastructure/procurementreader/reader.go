@@ -35,6 +35,8 @@ func (r *Reader) ListByConnectionAndTimeRange(connectionID uint, start, end time
 			ID: order.ID, UpstreamOrderID: order.UpstreamOrderID,
 			LocalOrderNo: order.LocalOrderNo, UpstreamOrderNo: order.UpstreamOrderNo,
 			Status: order.Status, UpstreamAmount: order.UpstreamAmount,
+			UpstreamAmountExact: order.UpstreamAmountExact,
+			UpstreamCurrency:    order.UpstreamCurrency, UsesOrderCode: order.ExternalProductID != "",
 		})
 	}
 	return result, nil

@@ -69,6 +69,10 @@ func (s *Service) SyncProduct(mappingID uint) error {
 
 	now := time.Now()
 
+	if upProduct.ExternalProductID != mapping.ExternalProductID {
+		return s.markUpstreamUnavailable(mapping, mappingdomain.UpstreamStatusInactive, now)
+	}
+
 	// 上游 200 但 is_active=false → 视为下架。
 	// 放在拉分类树之前：分类接口出问题时，上游下架的商品在本地仍然要能正常停用。
 	if !upProduct.IsActive {
@@ -517,6 +521,9 @@ func (s *Service) SyncConnectionStock(connectionID uint, connMappings []mappingd
 	// 距离上次全量超过阈值则强制走全量，用于发现上游下架/删除。
 	// 全量间隔跟随增量同步间隔联动（≥24h），避免用户把间隔调长后全量反而每次都触发。
 	fullSyncInterval := s.computeFullSyncInterval()
+	if conn.Protocol == constants.ConnectionProtocolCanboso {
+		updatedAfter = nil
+	}
 	if updatedAfter != nil {
 		if lastFullStr, err := cache.GetString(syncCtx, lastFullSyncKey); err == nil && lastFullStr != "" {
 			if t, parseErr := time.Parse(time.RFC3339, lastFullStr); parseErr == nil {
@@ -539,6 +546,7 @@ func (s *Service) SyncConnectionStock(connectionID uint, connMappings []mappingd
 	// 否则上游分页限流/截断/缓存抖动等会导致大量 mapping 被误标为 deleted。
 	upstreamProducts := make(map[uint]upstream.UpstreamProduct)
 	includesInactive := false
+	fullSnapshot := false
 	fetchComplete := false
 	expectedTotal := 0
 	page := 1
@@ -568,6 +576,7 @@ func (s *Service) SyncConnectionStock(connectionID uint, connMappings []mappingd
 		// 上游回声字段：旧版上游不识别 include_inactive，会返回 false
 		if page == 1 {
 			includesInactive = result.IncludesInactive
+			fullSnapshot = result.FullSnapshot
 			expectedTotal = result.Total
 		}
 
@@ -628,6 +637,10 @@ func (s *Service) SyncConnectionStock(connectionID uint, connMappings []mappingd
 			}
 			// 全量模式 + 上游真实支持 include_inactive + 本次拉取完整：
 			// 下架商品也应在列表中，仍然 missing 即说明上游已软删除。
+			if fullSnapshot && fetchComplete {
+				_ = s.markUpstreamUnavailable(mapping, mappingdomain.UpstreamStatusInactive, now)
+				continue
+			}
 			if includesInactive && fetchComplete {
 				_ = s.markUpstreamUnavailable(mapping, mappingdomain.UpstreamStatusDeleted, now)
 				continue
@@ -643,8 +656,8 @@ func (s *Service) SyncConnectionStock(connectionID uint, connMappings []mappingd
 			)
 			continue
 		}
-		// 上游 is_active=false → 标记为 inactive
-		if !upProduct.IsActive {
+		// 上游 is_active=false 或外部标识不再匹配 → 标记为 inactive。
+		if !upProduct.IsActive || upProduct.ExternalProductID != mapping.ExternalProductID {
 			_ = s.markUpstreamUnavailable(mapping, mappingdomain.UpstreamStatusInactive, now)
 			continue
 		}

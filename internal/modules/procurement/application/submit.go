@@ -14,6 +14,12 @@ import (
 	procurementdomain "github.com/dujiao-next/internal/modules/procurement/domain"
 )
 
+// Canboso does not publish an idempotency retention period. Keep automatic
+// replays short and leave older ambiguous purchases for buyer-side review.
+const purchaseReplayWindow = 15 * time.Minute
+
+const purchaseReviewMessage = "Canboso purchase requires manual review in buyer order history"
+
 // SubmitToUpstream Worker 调用：向上游站点提交采购单
 func (s *Service) SubmitToUpstream(procurementOrderID uint) error {
 	procOrder, err := s.procRepo.GetByID(procurementOrderID)
@@ -24,9 +30,17 @@ func (s *Service) SubmitToUpstream(procurementOrderID uint) error {
 		return procurementcontract.ErrNotFound
 	}
 
+	if procOrder.Status == constants.ProcurementStatusAccepted && procOrder.ExternalProductID != "" && procOrder.UpstreamPayload != "" {
+		return s.PollUpstreamStatus(procOrder.ID)
+	}
+
 	// 校验状态
 	if procOrder.Status != "pending" && procOrder.Status != "failed" {
 		return procurementcontract.ErrStatusInvalid
+	}
+
+	if procOrder.ExternalProductID != "" && procOrder.NextRetryAt != nil && time.Now().Before(*procOrder.NextRetryAt) {
+		return nil
 	}
 
 	// 获取连接和适配器
@@ -61,29 +75,46 @@ func (s *Service) SubmitToUpstream(procurementOrderID uint) error {
 	}
 	item := localOrder.Items[0]
 
-	// 查找 SKU 映射
-	upstreamSKUID, found, err := s.skuMapRepo.FindUpstreamSKUID(item.SKUID)
-	if err != nil {
-		s.markProcurementError(procOrder, fmt.Sprintf("lookup sku mapping failed: %v", err))
-		return fmt.Errorf("lookup sku mapping: %w", err)
-	}
-	if !found {
-		s.rejectProcurement(procOrder, fmt.Sprintf("no sku mapping for local sku %d", item.SKUID))
-		return nil // 永久性错误，不重试
-	}
-
-	// 构建上游请求
 	req := procurementcontract.CreateOrderRequest{
-		SKUID:             upstreamSKUID,
 		Quantity:          item.Quantity,
 		DownstreamOrderNo: localOrder.OrderNo,
 		TraceID:           procOrder.TraceID,
 		CallbackURL:       connection.CallbackURL(),
+		ManualFormData:    item.ManualFormSubmissionJSON,
 	}
 
-	// 传递人工表单数据（如有）
-	if len(item.ManualFormSubmissionJSON) > 0 {
-		req.ManualFormData = item.ManualFormSubmissionJSON
+	if procOrder.ExternalProductID != "" {
+		idempotent, ok := connection.(procurementcontract.IdempotentPurchaseConnection)
+		if !ok || idempotent.PurchaseIdentity() == "" {
+			s.rejectProcurement(procOrder, "invalid Canboso connection for this purchase")
+			return nil
+		}
+		identity, now := idempotent.PurchaseIdentity(), time.Now()
+		if procOrder.PurchaseStartedAt == nil {
+			started, err := s.procRepo.BeginIdempotentPurchase(procOrder.ID, procOrder.Status, identity, now)
+			if err != nil {
+				return fmt.Errorf("record purchase attempt: %w", err)
+			}
+			if !started {
+				return nil
+			}
+		} else if identity != procOrder.PurchaseIdentity || !now.Before(procOrder.PurchaseStartedAt.Add(purchaseReplayWindow)) {
+			s.rejectProcurement(procOrder, purchaseReviewMessage)
+			return nil
+		}
+		req.ExternalProductID = procOrder.ExternalProductID
+		req.Quantity = procOrder.PurchaseQuantity
+	} else {
+		upstreamSKUID, found, err := s.skuMapRepo.FindUpstreamSKUID(item.SKUID)
+		if err != nil {
+			s.markProcurementError(procOrder, fmt.Sprintf("lookup sku mapping failed: %v", err))
+			return fmt.Errorf("lookup sku mapping: %w", err)
+		}
+		if !found {
+			s.rejectProcurement(procOrder, fmt.Sprintf("no sku mapping for local sku %d", item.SKUID))
+			return nil
+		}
+		req.SKUID = upstreamSKUID
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -91,7 +122,7 @@ func (s *Service) SubmitToUpstream(procurementOrderID uint) error {
 
 	resp, err := connection.CreateOrder(ctx, req)
 	if err != nil {
-		return s.handleSubmitFailure(procOrder, connection, fmt.Sprintf("upstream request error: %v", err), true)
+		return s.handleSubmitFailure(procOrder, connection, fmt.Sprintf("upstream request error: %v", err), true, 0)
 	}
 
 	if !resp.OK {
@@ -100,7 +131,7 @@ func (s *Service) SubmitToUpstream(procurementOrderID uint) error {
 		if errMsg == "" {
 			errMsg = resp.ErrorCode
 		}
-		return s.handleSubmitFailure(procOrder, connection, errMsg, retryable)
+		return s.handleSubmitFailure(procOrder, connection, errMsg, retryable, resp.RetryAfter)
 	}
 
 	// 成功：更新状态，重置 retry_count 用于轮询阶段
@@ -112,9 +143,19 @@ func (s *Service) SubmitToUpstream(procurementOrderID uint) error {
 		"upstream_currency": resp.Currency,
 		"updated_at":        now,
 	}
+	if procOrder.ExternalProductID != "" {
+		upstreamFields["upstream_amount_exact"] = resp.Amount
+	}
+	if resp.Fulfillment != nil {
+		upstreamFields["upstream_payload"] = resp.Fulfillment.Payload
+	}
 	updates := maps.Clone(upstreamFields)
 	updates["error_message"] = ""
 	updates["retry_count"] = 0
+	updates["next_retry_at"] = nil
+	if procOrder.ExternalProductID != "" && resp.Fulfillment == nil {
+		updates["error_message"] = "Canboso accepted payment without complete account delivery"
+	}
 	accepted, err := s.procRepo.UpdateStatus(procOrder.ID, procOrder.Status, constants.ProcurementStatusAccepted, updates)
 	if err != nil {
 		return fmt.Errorf("update procurement status: %w", err)
@@ -128,6 +169,22 @@ func (s *Service) SubmitToUpstream(procurementOrderID uint) error {
 		"upstream_order_id", resp.OrderID,
 		"upstream_order_no", resp.OrderNo,
 	)
+
+	if resp.Fulfillment != nil {
+		err := s.HandleUpstreamCallback(procOrder.ID, constants.OrderStatusDelivered, resp.Fulfillment)
+		if err != nil && s.queue != nil {
+			_ = s.queue.EnqueuePoll(procOrder.ID, 30*time.Second)
+		}
+		return err
+	}
+
+	if procOrder.ExternalProductID != "" {
+		s.notifyProcurementFailure(procOrder, "Canboso accepted payment without complete account delivery")
+		if s.queue != nil {
+			_ = s.queue.EnqueuePoll(procOrder.ID, 30*time.Second)
+		}
+		return nil
+	}
 
 	// 更新本地订单状态为 fulfilling。
 	// shortcut: 本地订单写入不做比较后再写，回调恰好落在上一步与这一步之间时仍可能回退为 fulfilling；
@@ -234,7 +291,7 @@ func (s *Service) notifyProcurementFailure(procOrder *procurementdomain.Order, e
 }
 
 // handleSubmitFailure 处理提交失败
-func (s *Service) handleSubmitFailure(procOrder *procurementdomain.Order, connection procurementcontract.UpstreamConnection, errMsg string, retryable bool) error {
+func (s *Service) handleSubmitFailure(procOrder *procurementdomain.Order, connection procurementcontract.UpstreamConnection, errMsg string, retryable bool, retryAfter time.Duration) error {
 	now := time.Now()
 
 	if retryable && procOrder.RetryCount < connection.RetryMax() {
@@ -243,7 +300,7 @@ func (s *Service) handleSubmitFailure(procOrder *procurementdomain.Order, connec
 		if idx >= len(intervals) {
 			idx = len(intervals) - 1
 		}
-		delay := intervals[idx]
+		delay := max(intervals[idx], retryAfter)
 		nextRetry := now.Add(delay)
 
 		updates := map[string]interface{}{
@@ -278,6 +335,9 @@ func (s *Service) handleSubmitFailure(procOrder *procurementdomain.Order, connec
 	}
 
 	// 不可重试或已达上限：拒绝
+	if retryable && procOrder.ExternalProductID != "" {
+		errMsg = purchaseReviewMessage + " (" + errMsg + ")"
+	}
 	updates := map[string]interface{}{
 		"error_message": errMsg,
 		"updated_at":    now,

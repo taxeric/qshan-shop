@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/dujiao-next/internal/cache"
 	"time"
+
+	"github.com/dujiao-next/internal/cache"
+	"github.com/dujiao-next/internal/constants"
 
 	mappingcontract "github.com/dujiao-next/internal/modules/catalog/mapping/contract"
 	mappingdomain "github.com/dujiao-next/internal/modules/catalog/mapping/domain"
@@ -120,11 +122,14 @@ func (s *Service) BatchImportUpstreamProducts(
 	// 选中 50 个就扫全站反而更慢，所以按第一页的 total/page_size 决定。
 	// 扫描失败或某个 ID 不在结果里时，回退到逐个 GetProduct，行为与之前一致。
 	scanned := map[uint]upstream.UpstreamProduct{}
-	if len(upstreamProductIDs) >= upstreamBatchScanMinIDs && shouldScanUpstreamProducts(adapter, len(upstreamProductIDs)) {
-		if allProducts, scanErr := listAllUpstreamProducts(context.Background(), adapter); scanErr == nil {
-			for _, p := range allProducts {
-				scanned[p.ID] = p
-			}
+	fullCatalog := conn.Protocol == constants.ConnectionProtocolCanboso
+	if fullCatalog || (len(upstreamProductIDs) >= upstreamBatchScanMinIDs && shouldScanUpstreamProducts(adapter, len(upstreamProductIDs))) {
+		allProducts, scanErr := listAllUpstreamProducts(context.Background(), adapter)
+		if fullCatalog && scanErr != nil {
+			return nil, scanErr
+		}
+		for _, p := range allProducts {
+			scanned[p.ID] = p
 		}
 	}
 
@@ -137,6 +142,8 @@ func (s *Service) BatchImportUpstreamProducts(
 				product := p
 				mapping, importErr = s.importUpstreamProductData(connectionID, conn, adapter, &product, categoryID, "", autoCreateCategory, catMap)
 			}
+		} else if fullCatalog {
+			importErr = mappingcontract.ErrUpstreamProductNotFound
 		} else {
 			mapping, importErr = s.importUpstreamProduct(connectionID, id, categoryID, "", autoCreateCategory, catMap)
 		}

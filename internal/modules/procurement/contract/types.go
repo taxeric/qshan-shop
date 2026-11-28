@@ -29,6 +29,7 @@ type Fulfillment struct {
 
 type CreateOrderRequest struct {
 	SKUID             uint
+	ExternalProductID string
 	Quantity          int
 	ManualFormData    jsonmap.JSON
 	DownstreamOrderNo string
@@ -45,6 +46,8 @@ type CreateOrderResult struct {
 	Currency     string
 	ErrorCode    string
 	ErrorMessage string
+	RetryAfter   time.Duration
+	Fulfillment  *Fulfillment
 }
 
 type UpstreamOrder struct {
@@ -65,6 +68,27 @@ type UpstreamConnection interface {
 	CreateOrder(ctx context.Context, request CreateOrderRequest) (*CreateOrderResult, error)
 	GetOrder(ctx context.Context, orderID uint) (*UpstreamOrder, error)
 	CancelOrder(ctx context.Context, orderID uint) error
+}
+
+// IdempotentPurchaseConnection identifies the account charged by a replayable purchase.
+type IdempotentPurchaseConnection interface {
+	PurchaseIdentity() string
+}
+
+type OrderCodeLookup interface {
+	GetOrderByCode(ctx context.Context, code, currency string) (*UpstreamOrder, error)
+}
+
+// GetUpstreamOrder uses the reference stored for the connection's protocol.
+func GetUpstreamOrder(ctx context.Context, connection UpstreamConnection, order *procurementdomain.Order) (*UpstreamOrder, error) {
+	if order.ExternalProductID != "" {
+		lookup, ok := connection.(OrderCodeLookup)
+		if !ok {
+			return nil, ErrConnectionNotFound
+		}
+		return lookup.GetOrderByCode(ctx, order.UpstreamOrderNo, order.UpstreamCurrency)
+	}
+	return connection.GetOrder(ctx, order.UpstreamOrderID)
 }
 
 // UseCase 是支付、HTTP、上游回调与 Worker 共享的正式采购应用契约。

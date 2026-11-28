@@ -38,6 +38,13 @@ func (s *Service) PollUpstreamStatus(procurementOrderID uint) error {
 		return nil
 	}
 
+	if procOrder.ExternalProductID != "" && procOrder.UpstreamPayload != "" {
+		return s.HandleUpstreamCallback(procOrder.ID, constants.OrderStatusDelivered, &procurementcontract.Fulfillment{
+			Type: constants.FulfillmentTypeUpstream, Status: constants.FulfillmentStatusDelivered,
+			Payload: procOrder.UpstreamPayload,
+		})
+	}
+
 	connection, err := s.connections.Open(procOrder.ConnectionID)
 	if err != nil {
 		return fmt.Errorf("load connection: %w", err)
@@ -49,7 +56,7 @@ func (s *Service) PollUpstreamStatus(procurementOrderID uint) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 
-	detail, err := connection.GetOrder(ctx, procOrder.UpstreamOrderID)
+	detail, err := procurementcontract.GetUpstreamOrder(ctx, connection, procOrder)
 	if err != nil {
 		logger.Warnw("procurement_poll_status_error",
 			"procurement_order_id", procOrder.ID,
@@ -61,6 +68,10 @@ func (s *Service) PollUpstreamStatus(procurementOrderID uint) error {
 	}
 
 	mappedStatus := mapProcurementUpstreamStatus(detail.Status)
+	if mappedStatus == "delivered" && procOrder.ExternalProductID != "" {
+		// Canboso order history never contains credentials.
+		return nil
+	}
 	switch mappedStatus {
 	case "delivered":
 		return s.HandleUpstreamCallback(procOrder.ID, mappedStatus, detail.Fulfillment)
@@ -179,7 +190,13 @@ func (s *Service) requeueStalledSubmissions() {
 }
 
 func (s *Service) syncAcceptedOrder(ctx context.Context, procOrder *procurementdomain.Order) {
-	if procOrder.UpstreamOrderID == 0 {
+	if procOrder.ExternalProductID != "" && procOrder.UpstreamPayload != "" {
+		if err := s.PollUpstreamStatus(procOrder.ID); err != nil {
+			logger.Warnw("procurement_saved_delivery_failed", "procurement_order_id", procOrder.ID, "error", err)
+		}
+		return
+	}
+	if procOrder.UpstreamOrderID == 0 && procOrder.ExternalProductID == "" {
 		return
 	}
 	connection, err := s.connections.Open(procOrder.ConnectionID)
@@ -187,7 +204,7 @@ func (s *Service) syncAcceptedOrder(ctx context.Context, procOrder *procurementd
 		return
 	}
 	reqCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
-	detail, err := connection.GetOrder(reqCtx, procOrder.UpstreamOrderID)
+	detail, err := procurementcontract.GetUpstreamOrder(reqCtx, connection, procOrder)
 	cancel()
 	if err != nil {
 		logger.Warnw("procurement_sync_accepted_poll_error",
@@ -201,6 +218,9 @@ func (s *Service) syncAcceptedOrder(ctx context.Context, procOrder *procurementd
 	mappedStatus := mapProcurementUpstreamStatus(detail.Status)
 	switch mappedStatus {
 	case "delivered", "canceled", "refunded", "partially_refunded":
+		if mappedStatus == "delivered" && procOrder.ExternalProductID != "" {
+			return
+		}
 		fulfillment := detail.Fulfillment
 		if mappedStatus == "canceled" {
 			fulfillment = nil

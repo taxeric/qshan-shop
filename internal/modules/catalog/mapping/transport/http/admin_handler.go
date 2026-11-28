@@ -3,7 +3,11 @@ package mappinghttp
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strconv"
+	"time"
 
+	"github.com/dujiao-next/internal/i18n"
 	mappingapp "github.com/dujiao-next/internal/modules/catalog/mapping/application"
 	mappingcontract "github.com/dujiao-next/internal/modules/catalog/mapping/contract"
 	mappingdomain "github.com/dujiao-next/internal/modules/catalog/mapping/domain"
@@ -167,6 +171,9 @@ func (h *AdminHandler) ImportUpstreamProduct(c *gin.Context) {
 			ginutil.RespondError(c, response.CodeBadRequest, "error.mapping_upstream_no_category", nil)
 			return
 		}
+		if respondCatalogRateLimit(c, err) {
+			return
+		}
 		ginutil.RespondError(c, response.CodeInternal, "error.mapping_import_failed", err)
 		return
 	}
@@ -210,6 +217,9 @@ func (h *AdminHandler) BatchImportUpstreamProducts(c *gin.Context) {
 		}
 		if errors.Is(err, mappingcontract.ErrBatchImportInProgress) {
 			ginutil.RespondError(c, response.CodeBadRequest, "error.mapping_batch_import_in_progress", nil)
+			return
+		}
+		if respondCatalogRateLimit(c, err) {
 			return
 		}
 		ginutil.RespondError(c, response.CodeInternal, "error.mapping_import_failed", err)
@@ -388,6 +398,9 @@ func (h *AdminHandler) ListUpstreamProducts(c *gin.Context) {
 			ginutil.RespondError(c, response.CodeNotFound, "error.connection_not_found", nil)
 			return
 		}
+		if respondCatalogRateLimit(c, err) {
+			return
+		}
 		ginutil.RespondError(c, response.CodeInternal, "error.upstream_products_fetch_failed", err)
 		return
 	}
@@ -443,6 +456,9 @@ func (h *AdminHandler) ListUpstreamCategoryCounts(c *gin.Context) {
 			ginutil.RespondError(c, response.CodeNotFound, "error.connection_not_found", nil)
 			return
 		}
+		if respondCatalogRateLimit(c, err) {
+			return
+		}
 		ginutil.RespondError(c, response.CodeInternal, "error.upstream_products_fetch_failed", err)
 		return
 	}
@@ -488,9 +504,25 @@ func (h *AdminHandler) BatchImportByCategory(c *gin.Context) {
 			ginutil.RespondError(c, response.CodeBadRequest, "error.mapping_upstream_no_category", nil)
 			return
 		}
+		if respondCatalogRateLimit(c, err) {
+			return
+		}
 		ginutil.RespondError(c, response.CodeInternal, "error.category_import_failed", err)
 		return
 	}
 
 	response.Success(c, result)
+}
+
+// respondCatalogRateLimit keeps the upstream cooldown visible to the administrator.
+func respondCatalogRateLimit(c *gin.Context, err error) bool {
+	retryAfter := upstream.CanbosoCatalogRetryAfter(err)
+	if retryAfter == 0 {
+		return false
+	}
+	seconds := int((retryAfter + time.Second - 1) / time.Second)
+	c.Header("Retry-After", strconv.Itoa(seconds))
+	message := fmt.Sprintf(i18n.T(i18n.ResolveLocale(c), "error.rate_limited"), seconds)
+	ginutil.RespondErrorWithMsg(c, response.CodeTooManyRequests, message, nil)
+	return true
 }

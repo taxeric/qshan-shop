@@ -23,12 +23,15 @@ type RunInput struct {
 
 // ProcurementOrder 是对账从采购域读取的最小快照。
 type ProcurementOrder struct {
-	ID              uint
-	UpstreamOrderID uint
-	LocalOrderNo    string
-	UpstreamOrderNo string
-	Status          string
-	UpstreamAmount  money.Amount
+	ID                  uint
+	UpstreamOrderID     uint
+	LocalOrderNo        string
+	UpstreamOrderNo     string
+	UpstreamCurrency    string
+	UsesOrderCode       bool
+	Status              string
+	UpstreamAmount      money.Amount
+	UpstreamAmountExact string
 }
 
 // UpstreamOrder 是上游订单查询返回的最小快照。

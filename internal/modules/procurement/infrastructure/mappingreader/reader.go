@@ -22,12 +22,12 @@ var _ procurementcontract.SKUMappingReader = (*SKUReader)(nil)
 func NewProducts(source ProductSource) *ProductReader { return &ProductReader{source: source} }
 func NewSKUs(source SKUReaderSource) *SKUReader       { return &SKUReader{source: source} }
 
-func (r *ProductReader) FindConnectionID(productID uint) (uint, bool, error) {
+func (r *ProductReader) FindUpstreamProduct(productID uint) (uint, string, error) {
 	mapping, err := r.source.GetByLocalProductID(productID)
 	if err != nil || mapping == nil {
-		return 0, false, err
+		return 0, "", err
 	}
-	return mapping.ConnectionID, true, nil
+	return mapping.ConnectionID, mapping.ExternalProductID, nil
 }
 
 func (r *SKUReader) FindUpstreamSKUID(skuID uint) (uint, bool, error) {

@@ -28,11 +28,11 @@ func (s *Service) execute(ctx context.Context, job *reconciliationdomain.Job) er
 	skippedCount, errorCount := 0, 0
 	for index := range orders {
 		order := &orders[index]
-		if order.UpstreamOrderID == 0 {
+		if (order.UsesOrderCode && order.UpstreamOrderNo == "") || (!order.UsesOrderCode && order.UpstreamOrderID == 0) {
 			skippedCount++
 			continue
 		}
-		detail, err := upstreamOrders.Get(ctx, order.UpstreamOrderID)
+		detail, err := readUpstreamOrder(ctx, upstreamOrders, order)
 		if err != nil {
 			logger.Warnw("reconciliation_get_upstream_order_failed", "job_id", job.ID,
 				"procurement_id", order.ID, "upstream_order_id", order.UpstreamOrderID, "error", err)
@@ -60,6 +60,17 @@ func (s *Service) execute(ctx context.Context, job *reconciliationdomain.Job) er
 	return nil
 }
 
+func readUpstreamOrder(ctx context.Context, reader reconciliationcontract.UpstreamOrderReader, order *reconciliationcontract.ProcurementOrder) (*reconciliationcontract.UpstreamOrder, error) {
+	if order.UsesOrderCode {
+		lookup, ok := reader.(reconciliationcontract.OrderCodeLookup)
+		if !ok {
+			return nil, fmt.Errorf("upstream order lookup does not support order codes")
+		}
+		return lookup.GetByCode(ctx, order.UpstreamOrderNo, order.UpstreamCurrency)
+	}
+	return reader.Get(ctx, order.UpstreamOrderID)
+}
+
 func compareOrder(job *reconciliationdomain.Job, order *reconciliationcontract.ProcurementOrder, detail *reconciliationcontract.UpstreamOrder) *reconciliationdomain.Item {
 	checkStatus := job.Type == constants.ReconciliationTypeStatus || job.Type == constants.ReconciliationTypeFull
 	checkAmount := job.Type == constants.ReconciliationTypeAmount || job.Type == constants.ReconciliationTypeFull
@@ -69,9 +80,14 @@ func compareOrder(job *reconciliationdomain.Job, order *reconciliationcontract.P
 	var upstreamAmount money.Amount
 	if checkAmount && detail.Amount != "" {
 		value, err := decimal.NewFromString(detail.Amount)
-		if err == nil && value.IsPositive() && order.UpstreamAmount.IsPositive() {
+		if err == nil {
 			upstreamAmount = money.FromDecimal(value)
-			amountMismatch = !order.UpstreamAmount.Equal(value)
+			if order.UpstreamAmountExact != "" {
+				recorded, parseErr := decimal.NewFromString(order.UpstreamAmountExact)
+				amountMismatch = parseErr == nil && !recorded.Equal(value)
+			} else if value.IsPositive() && order.UpstreamAmount.IsPositive() {
+				amountMismatch = !order.UpstreamAmount.Equal(value)
+			}
 		}
 	}
 

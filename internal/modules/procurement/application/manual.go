@@ -25,6 +25,10 @@ func (s *Service) RetryManual(id uint) error {
 	}
 
 	now := time.Now()
+	if procOrder.PurchaseStartedAt != nil && (!now.Before(procOrder.PurchaseStartedAt.Add(purchaseReplayWindow)) ||
+		(procOrder.NextRetryAt != nil && now.Before(*procOrder.NextRetryAt))) {
+		return procurementcontract.ErrStatusInvalid
+	}
 	updates := map[string]interface{}{
 		"retry_count":   0,
 		"next_retry_at": nil,

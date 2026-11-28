@@ -637,6 +637,7 @@ export interface AdminProcurementOrder {
   upstream_order_no?: string
   status: string
   upstream_amount: number
+  upstream_amount_exact?: string
   upstream_currency: string
   local_sell_amount: number
   local_sell_currency: string

@@ -743,7 +743,7 @@ onMounted(() => {
               <div class="rounded-md border border-border bg-muted/20 p-4 text-center">
                 <div class="text-xs text-muted-foreground">{{ t('procurement.columns.upstreamAmount') }}</div>
                 <div class="mt-1 text-lg font-bold">
-                  {{ detailOrder.upstream_amount && String(detailOrder.upstream_amount) !== '0.00' ? formatMoney(detailOrder.upstream_amount, detailOrder.upstream_currency || detailOrder.currency) : '-' }}
+                  {{ detailOrder.upstream_amount_exact ? `${detailOrder.upstream_amount_exact} ${detailOrder.upstream_currency}` : (detailOrder.upstream_amount && String(detailOrder.upstream_amount) !== '0.00' ? formatMoney(detailOrder.upstream_amount, detailOrder.upstream_currency || detailOrder.currency) : '-') }}
                 </div>
               </div>
               <div v-if="localCostAmount(detailOrder) !== null" class="rounded-md border border-border bg-muted/20 p-4 text-center">

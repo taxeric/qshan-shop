@@ -16,6 +16,7 @@ import (
 	"github.com/hibiken/asynq"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
+	gormlogger "gorm.io/gorm/logger"
 )
 
 // Lifecycle owns the procurement-side persistence operations that span
@@ -115,7 +116,8 @@ func (l *Lifecycle) DeliverUpstreamOrder(orderID uint, fulfillment *procurementc
 				if deliveredAt == nil {
 					deliveredAt = &now
 				}
-				if err := tx.Create(&lifecycleFulfillmentRecord{
+				write := tx.Session(&gorm.Session{Logger: tx.Logger.LogMode(gormlogger.Silent)})
+				if err := write.Create(&lifecycleFulfillmentRecord{
 					OrderID: orderID, Type: constants.FulfillmentTypeUpstream,
 					Status: constants.FulfillmentStatusDelivered, Payload: fulfillment.Payload,
 					LogisticsJSON: fulfillment.DeliveryData, DeliveredAt: deliveredAt,

@@ -93,7 +93,19 @@ func (s *Service) importUpstreamProduct(connectionID uint, upstreamProductID uin
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	upProduct, err := adapter.GetProduct(ctx, upstreamProductID)
+	var upProduct *upstream.UpstreamProduct
+	if conn.Protocol == constants.ConnectionProtocolCanboso {
+		catalog, listErr := listAllUpstreamProducts(ctx, adapter)
+		err = listErr
+		for i := range catalog {
+			if catalog[i].ID == upstreamProductID {
+				upProduct = &catalog[i]
+				break
+			}
+		}
+	} else {
+		upProduct, err = adapter.GetProduct(ctx, upstreamProductID)
+	}
 	if err != nil {
 		// 上游已删除或已下架（旧上游兜底）→ 不允许导入
 		if errors.Is(err, upstream.ErrUpstreamProductDeleted) || errors.Is(err, upstream.ErrUpstreamProductUnavailable) {
@@ -312,6 +324,7 @@ func (s *Service) importUpstreamProductData(connectionID uint, conn *siteconnect
 			ConnectionID:            connectionID,
 			LocalProductID:          product.ID,
 			UpstreamProductID:       upProduct.ID,
+			ExternalProductID:       upProduct.ExternalProductID,
 			UpstreamCategoryID:      upProduct.CategoryID,
 			UpstreamFulfillmentType: upstreamFulfillmentType,
 			IsActive:                true,
@@ -677,8 +690,9 @@ func (s *Service) ListUpstreamProducts(connectionID uint, page, pageSize int) (*
 	defer cancel()
 
 	return adapter.ListProducts(ctx, upstream.ListProductsOpts{
-		Page:     page,
-		PageSize: pageSize,
+		Page:          page,
+		PageSize:      pageSize,
+		ReuseSnapshot: true,
 	})
 }
 
@@ -756,8 +770,9 @@ func listAllUpstreamProducts(ctx context.Context, adapter upstream.Adapter) ([]u
 		// 30 秒会被 Retry-After 等待吃光、导致整次翻转以 429 失败。
 		pageCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 		result, err := adapter.ListProducts(pageCtx, upstream.ListProductsOpts{
-			Page:     page,
-			PageSize: upstreamProductPageSize,
+			Page:          page,
+			PageSize:      upstreamProductPageSize,
+			ReuseSnapshot: true,
 		})
 		cancel()
 		if err != nil {

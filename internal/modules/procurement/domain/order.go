@@ -18,9 +18,10 @@ type Order struct {
 	LocalOrderID             uint         `gorm:"index;not null" json:"local_order_id"`
 	LocalOrderNo             string       `gorm:"type:varchar(64);index" json:"local_order_no"`
 	UpstreamOrderID          uint         `json:"-"`
-	UpstreamOrderNo          string       `gorm:"type:varchar(64);index" json:"upstream_order_no,omitempty"`
+	UpstreamOrderNo          string       `gorm:"type:varchar(100);index" json:"upstream_order_no,omitempty"`
 	Status                   string       `gorm:"type:varchar(20);not null;default:'pending';index" json:"status"`
 	UpstreamAmount           money.Amount `gorm:"type:decimal(20,2);not null;default:0" json:"upstream_amount"`
+	UpstreamAmountExact      string       `gorm:"type:text" json:"upstream_amount_exact,omitempty"`
 	UpstreamCurrency         string       `gorm:"type:varchar(10);not null;default:''" json:"upstream_currency"`
 	LocalSellAmount          money.Amount `gorm:"type:decimal(20,2);not null;default:0" json:"local_sell_amount"`
 	Currency                 string       `gorm:"type:varchar(10);not null" json:"currency"`
@@ -29,6 +30,10 @@ type Order struct {
 	NextRetryAt              *time.Time   `gorm:"index" json:"next_retry_at,omitempty"`
 	UpstreamPayload          string       `gorm:"type:text" json:"upstream_payload,omitempty"`
 	UpstreamPayloadLineCount int          `gorm:"-" json:"upstream_payload_line_count"`
+	ExternalProductID        string       `gorm:"type:text" json:"-"`
+	PurchaseQuantity         int          `json:"-"`
+	PurchaseIdentity         string       `gorm:"type:varchar(64)" json:"-"`
+	PurchaseStartedAt        *time.Time   `json:"-"`
 	TraceID                  string       `gorm:"type:varchar(64);index" json:"trace_id"`
 	CreatedAt                time.Time    `gorm:"index" json:"created_at"`
 	UpdatedAt                time.Time    `gorm:"index" json:"updated_at"`

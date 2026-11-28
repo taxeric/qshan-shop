@@ -474,21 +474,33 @@ const loadMoreUpstreamProducts = async () => {
 }
 
 const fetchUpstreamCategories = async (connectionId: string) => {
-  if (!connectionId) { upstreamCategories.value = []; upstreamCategoriesSupported.value = false; return }
+  if (!connectionId) {
+    upstreamCategories.value = []
+    upstreamCategoriesSupported.value = false
+    loadingUpstreamCategories.value = false
+    return
+  }
   loadingUpstreamCategories.value = true
   try {
     const res = await adminAPI.getUpstreamCategories({ connection_id: connectionId })
+    if (importConnectionId.value !== connectionId) return
     const data = res.data.data as { supported?: boolean; categories?: UpstreamCategory[] } | null
     upstreamCategories.value = data?.categories || []
     upstreamCategoriesSupported.value = data?.supported ?? false
     // If upstream doesn't support categories, fall back to flat mode
     if (!upstreamCategoriesSupported.value) importViewMode.value = 'flat'
-    else importViewMode.value = 'category'
+    else {
+      importViewMode.value = 'category'
+      void fetchUpstreamCategoryCounts(connectionId)
+    }
   } catch {
+    if (importConnectionId.value !== connectionId) return
     upstreamCategories.value = []
     upstreamCategoriesSupported.value = false
     importViewMode.value = 'flat'
-  } finally { loadingUpstreamCategories.value = false }
+  } finally {
+    if (importConnectionId.value === connectionId) loadingUpstreamCategories.value = false
+  }
 }
 
 // 拉取分类下的真实商品数量（后端遍历全部上游分页统计），避免商品数量较多时
@@ -645,7 +657,6 @@ watch(importConnectionId, (value) => {
   loadingCategoryCounts.value = false
   fetchUpstreamProducts(value)
   fetchUpstreamCategories(value)
-  fetchUpstreamCategoryCounts(value)
 })
 
 const BATCH_SIZE = 3
@@ -662,6 +673,8 @@ const handleBatchImport = async () => {
     notifyError(t(inCategoryView ? 'productMappings.import.selectCategoryFirst' : 'productMappings.import.selectCategoryRequired'))
     return
   }
+  const connectionId = Number(importConnectionId.value)
+  const isCanboso = connections.value.some((connection) => connection.id === connectionId && connection.protocol === 'canboso')
   importing.value = true
   importProgress.value = { done: 0, total: ids.length, success: 0 }
   const allResults: { upstream_product_id: number; success: boolean; error?: string }[] = []
@@ -673,7 +686,7 @@ const handleBatchImport = async () => {
       const batchIds = ids.slice(i, i + BATCH_SIZE)
       try {
         const res = await adminAPI.batchImportUpstreamProducts({
-          connection_id: Number(importConnectionId.value),
+          connection_id: connectionId,
           upstream_product_ids: batchIds,
           category_id: categoryId || undefined,
           auto_create_category: autoCreate,
@@ -683,11 +696,14 @@ const handleBatchImport = async () => {
         allResults.push(...batchResults)
         successCount += result?.success_count || 0
       } catch (batchErr: any) {
+        // The API client already reports the upstream error. Keep the remaining
+        // selection in place so the operator can retry after the cooldown.
+        if (isCanboso) break
         if (batchErr?.response?.status === 404) {
           // 后端不支持批量接口，逐条导入
           for (const id of batchIds) {
             try {
-              await adminAPI.importUpstreamProduct({ connection_id: Number(importConnectionId.value), upstream_product_id: id, category_id: categoryId || undefined, auto_create_category: autoCreate })
+              await adminAPI.importUpstreamProduct({ connection_id: connectionId, upstream_product_id: id, category_id: categoryId || undefined, auto_create_category: autoCreate })
               allResults.push({ upstream_product_id: id, success: true }); successCount++
             } catch (singleErr: any) {
               allResults.push({ upstream_product_id: id, success: false, error: singleErr?.response?.data?.message || singleErr?.message })
@@ -714,7 +730,7 @@ const handleBatchImport = async () => {
         return `${name}: ${r.error || t('productMappings.import.unknownError')}`
       }).join('\n')
       if (successCount > 0) notifySuccess(t('productMappings.import.batchPartial', { success: successCount, total: ids.length }))
-      notifyError(failedDetails)
+      if (failedDetails) notifyError(failedDetails)
       const successIds = new Set(allResults.filter((r) => r.success).map((r) => r.upstream_product_id))
       selectedProductIds.value = new Set([...selectedProductIds.value].filter(id => !successIds.has(id)))
     }

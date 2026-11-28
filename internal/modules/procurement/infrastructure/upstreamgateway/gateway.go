@@ -47,13 +47,20 @@ type session struct {
 
 var _ procurementcontract.UpstreamConnection = (*session)(nil)
 
+func (s *session) PurchaseIdentity() string {
+	if adapter, ok := s.adapter.(interface{ PurchaseIdentity() string }); ok {
+		return adapter.PurchaseIdentity()
+	}
+	return ""
+}
+
 func (s *session) CallbackURL() string    { return s.connection.CallbackURL }
 func (s *session) RetryMax() int          { return s.connection.RetryMax }
 func (s *session) RetryIntervals() string { return s.connection.RetryIntervals }
 
 func (s *session) CreateOrder(ctx context.Context, request procurementcontract.CreateOrderRequest) (*procurementcontract.CreateOrderResult, error) {
 	result, err := s.adapter.CreateOrder(ctx, upstream.CreateUpstreamOrderReq{
-		SKUID: request.SKUID, Quantity: request.Quantity, ManualFormData: request.ManualFormData,
+		SKUID: request.SKUID, ExternalProductID: request.ExternalProductID, Quantity: request.Quantity, ManualFormData: request.ManualFormData,
 		DownstreamOrderNo: request.DownstreamOrderNo, TraceID: request.TraceID, CallbackURL: request.CallbackURL,
 	})
 	if err != nil {
@@ -63,11 +70,20 @@ func (s *session) CreateOrder(ctx context.Context, request procurementcontract.C
 		OK: result.OK, OrderID: result.OrderID, OrderNo: result.OrderNo,
 		Status: result.Status, Amount: result.Amount, Currency: result.Currency,
 		ErrorCode: result.ErrorCode, ErrorMessage: result.ErrorMessage,
+		RetryAfter: result.RetryAfter, Fulfillment: fromUpstreamFulfillment(result.Fulfillment),
 	}, nil
 }
 
 func (s *session) GetOrder(ctx context.Context, orderID uint) (*procurementcontract.UpstreamOrder, error) {
-	detail, err := s.adapter.GetOrder(ctx, orderID)
+	return s.getOrder(ctx, orderID, "", "")
+}
+
+func (s *session) GetOrderByCode(ctx context.Context, code, currency string) (*procurementcontract.UpstreamOrder, error) {
+	return s.getOrder(ctx, 0, code, currency)
+}
+
+func (s *session) getOrder(ctx context.Context, orderID uint, code, currency string) (*procurementcontract.UpstreamOrder, error) {
+	detail, err := upstream.GetOrderDetail(ctx, s.adapter, orderID, code, currency)
 	if err != nil {
 		return nil, err
 	}

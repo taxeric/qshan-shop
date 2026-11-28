@@ -3,10 +3,14 @@ package procurement_test
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
+	"time"
 
+	fulfillmentdomain "github.com/dujiao-next/internal/modules/fulfillment/domain"
 	orderdomain "github.com/dujiao-next/internal/modules/order/domain"
 
 	mappingdomain "github.com/dujiao-next/internal/modules/catalog/mapping/domain"
@@ -370,5 +374,174 @@ func TestSubmitToUpstream_StatusChangedDuringRequest_KeepsStatusAndRecordsUpstre
 					concurrent, updated.Status, updated.UpstreamOrderID, updated.UpstreamOrderNo)
 			}
 		})
+	}
+}
+
+func TestCanbosoPurchaseReusesRequestAndRecoversSavedDelivery(t *testing.T) {
+	db := setupProcurementTestDB(t)
+	sqlDB, err := db.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sqlDB.SetMaxOpenConns(1)
+	order := createProcTestOrder(t, db, "CANBOSO-1", constants.OrderStatusPaid, constants.FulfillmentTypeUpstream)
+
+	type request struct {
+		TraceID string
+		Body    map[string]any
+	}
+	var mu sync.Mutex
+	var requests []request
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		if r.Method != http.MethodPost || r.URL.Path != "/api/v2/telegram-buyer/purchase" {
+			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
+			http.NotFound(w, r)
+			return
+		}
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Errorf("decode purchase: %v", err)
+		}
+		requests = append(requests, request{TraceID: r.Header.Get("Idempotency-Key"), Body: body})
+		switch len(requests) {
+		case 1:
+			w.WriteHeader(http.StatusServiceUnavailable)
+		case 2:
+			w.Header().Set("Retry-After", "95")
+			w.WriteHeader(http.StatusTooManyRequests)
+		case 3:
+			fmt.Fprint(w, `{"success":true,"order":{"orderCode":"CB-123","status":"completed","productId":"original-product","productType":"account","quantity":1},
+				"payment":{"amount":1.125,"currency":"USD"},"delivery":{"accounts":[{"user":"mock-account","password":"mock-password","otherInfo":"example"}]}}`)
+		default:
+			t.Error("unexpected repeat purchase")
+			w.WriteHeader(http.StatusConflict)
+		}
+	}))
+	t.Cleanup(server.Close)
+	// The production adapter uses the default transport with normal TLS verification.
+	previousTransport := http.DefaultTransport
+	http.DefaultTransport = server.Client().Transport
+	t.Cleanup(func() { http.DefaultTransport = previousTransport })
+
+	connections := newTestSiteConnectionService(db, "test-key", t.TempDir())
+	conn, err := connections.Create(siteconnectionapp.CreateInput{
+		Name: "Canboso", BaseURL: server.URL, ApiKey: "mock-buyer-key",
+		Protocol: constants.ConnectionProtocolCanboso, RetryIntervals: "[1]",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if conn.ApiKey != "" || conn.ApiSecret == "" || conn.ApiSecret == "mock-buyer-key" {
+		t.Fatal("Buyer API Key must only be stored as an encrypted secret")
+	}
+	mapping := &mappingdomain.Mapping{
+		ConnectionID: conn.ID, LocalProductID: order.Items[0].ProductID,
+		UpstreamProductID: 123, ExternalProductID: "original-product", IsActive: true,
+	}
+	if err := db.Create(mapping).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	svc := newTestProcurementService(db, connections)
+	var wg sync.WaitGroup
+	for range 2 {
+		wg.Go(func() {
+			err := svc.CreateForOrder(order.ID)
+			if err != nil && !errors.Is(err, procurementcontract.ErrExists) {
+				t.Errorf("create procurement: %v", err)
+			}
+		})
+	}
+	wg.Wait()
+	var orders []ProcurementOrder
+	if err := db.Where("local_order_id = ?", order.ID).Find(&orders).Error; err != nil || len(orders) != 1 {
+		t.Fatalf("expected exactly one procurement order, got %d: %v", len(orders), err)
+	}
+	purchase := orders[0]
+	reload := func() ProcurementOrder {
+		t.Helper()
+		var current ProcurementOrder
+		if err := db.First(&current, purchase.ID).Error; err != nil {
+			t.Fatal(err)
+		}
+		return current
+	}
+	makeRetryDue := func() {
+		t.Helper()
+		if err := db.Model(&purchase).Update("next_retry_at", time.Now().Add(-time.Second)).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := svc.SubmitToUpstream(purchase.ID); err != nil {
+		t.Fatal(err)
+	}
+	if first := reload(); first.Status != constants.ProcurementStatusFailed || first.PurchaseStartedAt == nil {
+		t.Fatalf("ambiguous first response did not preserve the purchase attempt: %+v", first)
+	}
+
+	if err := db.Model(mapping).Update("external_product_id", "edited-product").Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Model(&order.Items[0]).Update("quantity", 7).Error; err != nil {
+		t.Fatal(err)
+	}
+	makeRetryDue()
+	before := time.Now()
+	if err := svc.SubmitToUpstream(purchase.ID); err != nil {
+		t.Fatal(err)
+	}
+	if limited := reload(); limited.NextRetryAt == nil || limited.NextRetryAt.Before(before.Add(95*time.Second)) {
+		t.Fatalf("purchase did not honor Retry-After: %v", limited.NextRetryAt)
+	}
+	if err := svc.SubmitToUpstream(purchase.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	// Force the first local delivery to fail after the upstream result was saved.
+	if err := db.Exec(`CREATE TRIGGER fail_procurement_delivery BEFORE INSERT ON fulfillments
+		BEGIN SELECT RAISE(FAIL, 'simulated delivery failure'); END`).Error; err != nil {
+		t.Fatal(err)
+	}
+	makeRetryDue()
+	if err := svc.SubmitToUpstream(purchase.ID); err == nil {
+		t.Fatal("expected the initial delivery to fail")
+	}
+	accepted := reload()
+	if accepted.Status != constants.ProcurementStatusAccepted || accepted.UpstreamOrderNo != "CB-123" ||
+		accepted.UpstreamAmountExact != "1.125" || accepted.UpstreamCurrency != "USD" || accepted.UpstreamPayload == "" {
+		t.Fatalf("purchase result was not durably saved before delivery: %+v", accepted)
+	}
+	if err := db.Exec("DROP TRIGGER fail_procurement_delivery").Error; err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := svc.PollUpstreamStatus(purchase.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var deliveries []fulfillmentdomain.Fulfillment
+	if err := db.Where("order_id = ?", order.ID).Find(&deliveries).Error; err != nil || len(deliveries) != 1 {
+		t.Fatalf("expected exactly one fulfillment, got %d: %v", len(deliveries), err)
+	}
+	if deliveries[0].Payload != accepted.UpstreamPayload || reload().Status != constants.ProcurementStatusFulfilled {
+		t.Fatal("recovery did not deliver the saved account")
+	}
+	var delivered orderdomain.Order
+	if err := db.First(&delivered, order.ID).Error; err != nil || delivered.Status != constants.OrderStatusDelivered {
+		t.Fatalf("local order was not marked delivered: %s, %v", delivered.Status, err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(requests) != 3 {
+		t.Fatalf("expected three attempts and no purchase during recovery, got %d", len(requests))
+	}
+	for _, req := range requests {
+		if req.TraceID == "" || req.TraceID != purchase.TraceID || req.Body["key"] != "mock-buyer-key" ||
+			req.Body["product_id"] != "original-product" || req.Body["quantity"] != float64(1) {
+			t.Fatal("purchase replay changed its idempotency key or frozen request parameters")
+		}
 	}
 }

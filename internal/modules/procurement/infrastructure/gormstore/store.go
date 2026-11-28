@@ -12,6 +12,7 @@ import (
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
+	gormlogger "gorm.io/gorm/logger"
 )
 
 type Store struct {
@@ -59,7 +60,32 @@ func (s *Store) first(query string, argument any) (*procurementdomain.Order, err
 }
 
 func (s *Store) Create(order *procurementdomain.Order) error {
-	return s.db.Omit(clause.Associations).Create(order).Error
+	if order.ExternalProductID == "" {
+		return s.db.Omit(clause.Associations).Create(order).Error
+	}
+	return s.db.Transaction(func(tx *gorm.DB) error {
+		// Serialize creation for this local order so payment callbacks cannot
+		// create two Canboso purchases with different idempotency keys.
+		var local lifecycleOrderRecord
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").First(&local, order.LocalOrderID).Error; err != nil {
+			return err
+		}
+		var count int64
+		if err := tx.Model(&procurementdomain.Order{}).Where("local_order_id = ? AND deleted_at IS NULL", order.LocalOrderID).Count(&count).Error; err != nil {
+			return err
+		}
+		if count > 0 {
+			return procurementcontract.ErrExists
+		}
+		return tx.Omit(clause.Associations).Create(order).Error
+	})
+}
+
+func (s *Store) BeginIdempotentPurchase(id uint, status, identity string, now time.Time) (bool, error) {
+	result := s.db.Model(&procurementdomain.Order{}).
+		Where("id = ? AND deleted_at IS NULL AND status = ? AND purchase_started_at IS NULL", id, status).
+		Updates(map[string]any{"purchase_identity": identity, "purchase_started_at": now, "updated_at": now})
+	return result.RowsAffected == 1, result.Error
 }
 
 func (s *Store) UpdateStatus(id uint, fromStatus, toStatus string, updates map[string]interface{}) (bool, error) {
@@ -67,7 +93,11 @@ func (s *Store) UpdateStatus(id uint, fromStatus, toStatus string, updates map[s
 		updates = map[string]interface{}{}
 	}
 	updates["status"] = toStatus
-	result := s.db.Model(&procurementdomain.Order{}).
+	db := s.db
+	if _, storesPayload := updates["upstream_payload"]; storesPayload {
+		db = db.Session(&gorm.Session{Logger: db.Logger.LogMode(gormlogger.Silent)})
+	}
+	result := db.Model(&procurementdomain.Order{}).
 		Where("id = ? AND deleted_at IS NULL AND status = ?", id, fromStatus).
 		Updates(updates)
 	return result.RowsAffected == 1, result.Error

@@ -41,6 +41,7 @@ type ListProductsOpts struct {
 	Page            int
 	PageSize        int
 	UpdatedAfter    *time.Time
+	ReuseSnapshot   bool // Catalog browsing and import may share a recent full-catalog response.
 	IncludeInactive bool // 是否包含已下架商品（用于下游识别上游下架/删除）
 }
 
@@ -56,29 +57,31 @@ type ProductListResult struct {
 	// IncludesInactive 上游是否真的返回了下架商品（响应回声字段）
 	// 旧上游不识别 include_inactive 参数，此字段为 false，下游不可据此推断"missing=已删除"
 	IncludesInactive bool `json:"includes_inactive"`
+	FullSnapshot     bool `json:"-"` // A complete listing can establish that an absent product is no longer offered.
 }
 
 // UpstreamProduct 上游商品信息
 type UpstreamProduct struct {
-	ID               uint                              `json:"id"`
-	Slug             string                            `json:"slug"`
-	SeoMeta          jsonmap.JSON                      `json:"seo_meta"`
-	Title            jsonmap.JSON                      `json:"title"`
-	Description      jsonmap.JSON                      `json:"description"`
-	Content          jsonmap.JSON                      `json:"content"`
-	Images           []string                          `json:"images"`
-	Tags             []string                          `json:"tags"`
-	PriceAmount      string                            `json:"price_amount"`
-	OriginalPrice    string                            `json:"original_price,omitempty"`
-	MemberPrice      string                            `json:"member_price,omitempty"`
-	WholesalePrices  productdomain.WholesalePriceTiers `json:"wholesale_prices,omitempty"`
-	Currency         string                            `json:"currency"`
-	FulfillmentType  string                            `json:"fulfillment_type"`
-	ManualFormSchema jsonmap.JSON                      `json:"manual_form_schema"`
-	IsActive         bool                              `json:"is_active"`
-	CategoryID       uint                              `json:"category_id"`
-	SKUs             []UpstreamSKU                     `json:"skus"`
-	UpdatedAt        time.Time                         `json:"updated_at"`
+	ID                uint                              `json:"id"`
+	ExternalProductID string                            `json:"external_product_id,omitempty"`
+	Slug              string                            `json:"slug"`
+	SeoMeta           jsonmap.JSON                      `json:"seo_meta"`
+	Title             jsonmap.JSON                      `json:"title"`
+	Description       jsonmap.JSON                      `json:"description"`
+	Content           jsonmap.JSON                      `json:"content"`
+	Images            []string                          `json:"images"`
+	Tags              []string                          `json:"tags"`
+	PriceAmount       string                            `json:"price_amount"`
+	OriginalPrice     string                            `json:"original_price,omitempty"`
+	MemberPrice       string                            `json:"member_price,omitempty"`
+	WholesalePrices   productdomain.WholesalePriceTiers `json:"wholesale_prices,omitempty"`
+	Currency          string                            `json:"currency"`
+	FulfillmentType   string                            `json:"fulfillment_type"`
+	ManualFormSchema  jsonmap.JSON                      `json:"manual_form_schema"`
+	IsActive          bool                              `json:"is_active"`
+	CategoryID        uint                              `json:"category_id"`
+	SKUs              []UpstreamSKU                     `json:"skus"`
+	UpdatedAt         time.Time                         `json:"updated_at"`
 }
 
 // UpstreamCategory 上游分类信息
@@ -113,6 +116,7 @@ type UpstreamSKU struct {
 // CreateUpstreamOrderReq 创建上游采购单请求
 type CreateUpstreamOrderReq struct {
 	SKUID             uint         `json:"sku_id"`
+	ExternalProductID string       `json:"-"`
 	Quantity          int          `json:"quantity"`
 	ManualFormData    jsonmap.JSON `json:"manual_form_data,omitempty"`
 	DownstreamOrderNo string       `json:"downstream_order_no"`
@@ -122,14 +126,16 @@ type CreateUpstreamOrderReq struct {
 
 // CreateUpstreamOrderResp 创建上游采购单响应
 type CreateUpstreamOrderResp struct {
-	OK           bool   `json:"ok"`
-	OrderID      uint   `json:"order_id,omitempty"`
-	OrderNo      string `json:"order_no,omitempty"`
-	Status       string `json:"status,omitempty"`
-	Amount       string `json:"amount,omitempty"`
-	Currency     string `json:"currency,omitempty"`
-	ErrorCode    string `json:"error_code,omitempty"`
-	ErrorMessage string `json:"error_message,omitempty"`
+	OK           bool                 `json:"ok"`
+	OrderID      uint                 `json:"order_id,omitempty"`
+	OrderNo      string               `json:"order_no,omitempty"`
+	Status       string               `json:"status,omitempty"`
+	Amount       string               `json:"amount,omitempty"`
+	Currency     string               `json:"currency,omitempty"`
+	ErrorCode    string               `json:"error_code,omitempty"`
+	ErrorMessage string               `json:"error_message,omitempty"`
+	RetryAfter   time.Duration        `json:"-"`
+	Fulfillment  *UpstreamFulfillment `json:"-"`
 }
 
 // UpstreamFulfillment 上游交付信息
@@ -181,11 +187,23 @@ type Adapter interface {
 	DownloadImage(ctx context.Context, imageURL string) (localPath string, err error)
 }
 
+// GetOrderDetail supports vendors that identify orders by code instead of a numeric ID.
+func GetOrderDetail(ctx context.Context, adapter Adapter, id uint, code, currency string) (*UpstreamOrderDetail, error) {
+	if lookup, ok := adapter.(interface {
+		GetOrderByCode(context.Context, string, string) (*UpstreamOrderDetail, error)
+	}); ok {
+		return lookup.GetOrderByCode(ctx, code, currency)
+	}
+	return adapter.GetOrder(ctx, id)
+}
+
 // NewAdapter 根据协议类型创建适配器
 func NewAdapter(conn *siteconnectiondomain.Connection, uploadsDir string) (Adapter, error) {
 	switch conn.Protocol {
 	case constants.ConnectionProtocolDujiaoNext:
 		return NewDujiaoNextAdapter(conn, uploadsDir), nil
+	case constants.ConnectionProtocolCanboso:
+		return newCanbosoAdapter(conn, uploadsDir)
 	default:
 		return nil, fmt.Errorf("unsupported protocol: %s", conn.Protocol)
 	}

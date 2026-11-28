@@ -38,6 +38,9 @@ func (r *Reader) Open(connectionID uint) (reconciliationcontract.UpstreamOrderRe
 	if err != nil {
 		return nil, fmt.Errorf("get connection: %w", err)
 	}
+	if connection == nil {
+		return nil, fmt.Errorf("connection %d not found", connectionID)
+	}
 	adapter, err := r.connections.GetAdapter(connection)
 	if err != nil {
 		return nil, fmt.Errorf("get adapter: %w", err)
@@ -46,7 +49,15 @@ func (r *Reader) Open(connectionID uint) (reconciliationcontract.UpstreamOrderRe
 }
 
 func (s *session) Get(ctx context.Context, upstreamOrderID uint) (*reconciliationcontract.UpstreamOrder, error) {
-	detail, err := s.adapter.GetOrder(ctx, upstreamOrderID)
+	return s.get(ctx, upstreamOrderID, "", "")
+}
+
+func (s *session) GetByCode(ctx context.Context, code, currency string) (*reconciliationcontract.UpstreamOrder, error) {
+	return s.get(ctx, 0, code, currency)
+}
+
+func (s *session) get(ctx context.Context, upstreamOrderID uint, code, currency string) (*reconciliationcontract.UpstreamOrder, error) {
+	detail, err := upstream.GetOrderDetail(ctx, s.adapter, upstreamOrderID, code, currency)
 	if err != nil {
 		return nil, err
 	}
