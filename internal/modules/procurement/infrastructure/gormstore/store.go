@@ -65,7 +65,7 @@ func (s *Store) Create(order *procurementdomain.Order) error {
 	}
 	return s.db.Transaction(func(tx *gorm.DB) error {
 		// Serialize creation for this local order so payment callbacks cannot
-		// create two Canboso purchases with different idempotency keys.
+		// create two purchases for the same order.
 		var local lifecycleOrderRecord
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").First(&local, order.LocalOrderID).Error; err != nil {
 			return err

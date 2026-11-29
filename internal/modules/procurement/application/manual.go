@@ -25,9 +25,18 @@ func (s *Service) RetryManual(id uint) error {
 	}
 
 	now := time.Now()
-	if procOrder.PurchaseStartedAt != nil && (!now.Before(procOrder.PurchaseStartedAt.Add(purchaseReplayWindow)) ||
-		(procOrder.NextRetryAt != nil && now.Before(*procOrder.NextRetryAt))) {
-		return procurementcontract.ErrStatusInvalid
+	if procOrder.PurchaseStartedAt != nil {
+		if !now.Before(procOrder.PurchaseStartedAt.Add(purchaseReplayWindow)) || (procOrder.NextRetryAt != nil && now.Before(*procOrder.NextRetryAt)) {
+			return procurementcontract.ErrStatusInvalid
+		}
+		connection, err := s.connections.Open(procOrder.ConnectionID)
+		if err != nil {
+			return err
+		}
+		external, ok := connection.(procurementcontract.ExternalPurchaseConnection)
+		if !ok || !external.SupportsPurchaseReplay() || external.PurchaseIdentity() != procOrder.PurchaseIdentity {
+			return procurementcontract.ErrStatusInvalid
+		}
 	}
 	updates := map[string]interface{}{
 		"retry_count":   0,

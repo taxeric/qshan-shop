@@ -18,7 +18,8 @@ import (
 // replays short and leave older ambiguous purchases for buyer-side review.
 const purchaseReplayWindow = 15 * time.Minute
 
-const purchaseReviewMessage = "Canboso purchase requires manual review in buyer order history"
+const purchaseReviewMessage = "upstream purchase requires manual review in buyer order history"
+const missingPurchaseDelivery = "upstream accepted payment without complete delivery"
 
 // SubmitToUpstream Worker 调用：向上游站点提交采购单
 func (s *Service) SubmitToUpstream(procurementOrderID uint) error {
@@ -83,13 +84,19 @@ func (s *Service) SubmitToUpstream(procurementOrderID uint) error {
 		ManualFormData:    item.ManualFormSubmissionJSON,
 	}
 
+	canReplay := true
 	if procOrder.ExternalProductID != "" {
-		idempotent, ok := connection.(procurementcontract.IdempotentPurchaseConnection)
-		if !ok || idempotent.PurchaseIdentity() == "" {
-			s.rejectProcurement(procOrder, "invalid Canboso connection for this purchase")
+		external, ok := connection.(procurementcontract.ExternalPurchaseConnection)
+		if !ok {
+			s.rejectProcurement(procOrder, "invalid connection for this upstream purchase")
 			return nil
 		}
-		identity, now := idempotent.PurchaseIdentity(), time.Now()
+		identity, now := external.PurchaseIdentity(), time.Now()
+		if identity == "" {
+			s.rejectProcurement(procOrder, "invalid upstream wallet identity")
+			return nil
+		}
+		canReplay = external.SupportsPurchaseReplay()
 		if procOrder.PurchaseStartedAt == nil {
 			started, err := s.procRepo.BeginIdempotentPurchase(procOrder.ID, procOrder.Status, identity, now)
 			if err != nil {
@@ -98,7 +105,10 @@ func (s *Service) SubmitToUpstream(procurementOrderID uint) error {
 			if !started {
 				return nil
 			}
-		} else if identity != procOrder.PurchaseIdentity || !now.Before(procOrder.PurchaseStartedAt.Add(purchaseReplayWindow)) {
+		} else if !canReplay && now.Sub(*procOrder.PurchaseStartedAt) < time.Minute {
+			// A duplicate worker may observe the claim before the first request completes.
+			return nil
+		} else if !canReplay || identity != procOrder.PurchaseIdentity || !now.Before(procOrder.PurchaseStartedAt.Add(purchaseReplayWindow)) {
 			s.rejectProcurement(procOrder, purchaseReviewMessage)
 			return nil
 		}
@@ -122,7 +132,11 @@ func (s *Service) SubmitToUpstream(procurementOrderID uint) error {
 
 	resp, err := connection.CreateOrder(ctx, req)
 	if err != nil {
-		return s.handleSubmitFailure(procOrder, connection, fmt.Sprintf("upstream request error: %v", err), true, 0)
+		errMsg := fmt.Sprintf("upstream request error: %v", err)
+		if !canReplay {
+			errMsg = purchaseReviewMessage + " (" + errMsg + ")"
+		}
+		return s.handleSubmitFailure(procOrder, connection, errMsg, canReplay, 0, false)
 	}
 
 	if !resp.OK {
@@ -131,7 +145,10 @@ func (s *Service) SubmitToUpstream(procurementOrderID uint) error {
 		if errMsg == "" {
 			errMsg = resp.ErrorCode
 		}
-		return s.handleSubmitFailure(procOrder, connection, errMsg, retryable, resp.RetryAfter)
+		if !canReplay && retryable {
+			errMsg = purchaseReviewMessage + " (" + errMsg + ")"
+		}
+		return s.handleSubmitFailure(procOrder, connection, errMsg, canReplay && retryable, resp.RetryAfter, !canReplay && !retryable)
 	}
 
 	// 成功：更新状态，重置 retry_count 用于轮询阶段
@@ -139,12 +156,14 @@ func (s *Service) SubmitToUpstream(procurementOrderID uint) error {
 	upstreamFields := map[string]interface{}{
 		"upstream_order_id": resp.OrderID,
 		"upstream_order_no": resp.OrderNo,
-		"upstream_amount":   resp.Amount,
 		"upstream_currency": resp.Currency,
 		"updated_at":        now,
 	}
-	if procOrder.ExternalProductID != "" {
-		upstreamFields["upstream_amount_exact"] = resp.Amount
+	if resp.Amount != "" {
+		upstreamFields["upstream_amount"] = resp.Amount
+		if procOrder.ExternalProductID != "" {
+			upstreamFields["upstream_amount_exact"] = resp.Amount
+		}
 	}
 	if resp.Fulfillment != nil {
 		upstreamFields["upstream_payload"] = resp.Fulfillment.Payload
@@ -154,7 +173,7 @@ func (s *Service) SubmitToUpstream(procurementOrderID uint) error {
 	updates["retry_count"] = 0
 	updates["next_retry_at"] = nil
 	if procOrder.ExternalProductID != "" && resp.Fulfillment == nil {
-		updates["error_message"] = "Canboso accepted payment without complete account delivery"
+		updates["error_message"] = missingPurchaseDelivery
 	}
 	accepted, err := s.procRepo.UpdateStatus(procOrder.ID, procOrder.Status, constants.ProcurementStatusAccepted, updates)
 	if err != nil {
@@ -179,7 +198,7 @@ func (s *Service) SubmitToUpstream(procurementOrderID uint) error {
 	}
 
 	if procOrder.ExternalProductID != "" {
-		s.notifyProcurementFailure(procOrder, "Canboso accepted payment without complete account delivery")
+		s.notifyProcurementFailure(procOrder, missingPurchaseDelivery)
 		if s.queue != nil {
 			_ = s.queue.EnqueuePoll(procOrder.ID, 30*time.Second)
 		}
@@ -291,7 +310,7 @@ func (s *Service) notifyProcurementFailure(procOrder *procurementdomain.Order, e
 }
 
 // handleSubmitFailure 处理提交失败
-func (s *Service) handleSubmitFailure(procOrder *procurementdomain.Order, connection procurementcontract.UpstreamConnection, errMsg string, retryable bool, retryAfter time.Duration) error {
+func (s *Service) handleSubmitFailure(procOrder *procurementdomain.Order, connection procurementcontract.UpstreamConnection, errMsg string, retryable bool, retryAfter time.Duration, clearPurchaseAttempt bool) error {
 	now := time.Now()
 
 	if retryable && procOrder.RetryCount < connection.RetryMax() {
@@ -341,6 +360,10 @@ func (s *Service) handleSubmitFailure(procOrder *procurementdomain.Order, connec
 	updates := map[string]interface{}{
 		"error_message": errMsg,
 		"updated_at":    now,
+	}
+	if clearPurchaseAttempt {
+		updates["purchase_started_at"] = nil
+		updates["purchase_identity"] = ""
 	}
 	rejected, err := s.procRepo.UpdateStatus(procOrder.ID, procOrder.Status, constants.ProcurementStatusRejected, updates)
 	if err != nil {

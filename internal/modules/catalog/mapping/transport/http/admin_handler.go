@@ -516,7 +516,7 @@ func (h *AdminHandler) BatchImportByCategory(c *gin.Context) {
 
 // respondCatalogRateLimit keeps the upstream cooldown visible to the administrator.
 func respondCatalogRateLimit(c *gin.Context, err error) bool {
-	retryAfter := upstream.CanbosoCatalogRetryAfter(err)
+	retryAfter := upstream.CatalogRetryAfter(err)
 	if retryAfter == 0 {
 		return false
 	}

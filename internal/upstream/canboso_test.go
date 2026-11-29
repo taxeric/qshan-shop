@@ -134,15 +134,15 @@ func TestCanbosoSharesCatalogAcrossImportBatchesAndHonorsCooldown(t *testing.T) 
 	if requests.Load() != 1 {
 		t.Fatalf("expected one upstream request across five batches, got %d", requests.Load())
 	}
-	id := canbosoCatalogID("p1")
+	id := externalCatalogID("p1")
 	if _, err := newAdapter().GetProduct(ctx, id); err != nil || requests.Load() != 2 {
 		t.Fatalf("stock refresh did not request a fresh catalog: %v", err)
 	}
 	limited.Store(true)
-	if _, err := newAdapter().GetProduct(ctx, id); CanbosoCatalogRetryAfter(err) != 75*time.Second {
+	if _, err := newAdapter().GetProduct(ctx, id); CatalogRetryAfter(err) != 75*time.Second {
 		t.Fatalf("expected upstream cooldown, got %v", err)
 	}
-	if _, err := newAdapter().ListProducts(ctx, opts); CanbosoCatalogRetryAfter(err) < 74*time.Second {
+	if _, err := newAdapter().ListProducts(ctx, opts); CatalogRetryAfter(err) < 74*time.Second {
 		t.Fatalf("expected subsequent imports to honor cooldown, got %v", err)
 	}
 	if requests.Load() != 3 {

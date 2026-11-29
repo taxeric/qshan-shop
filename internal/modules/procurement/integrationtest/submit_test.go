@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -543,5 +544,117 @@ func TestCanbosoPurchaseReusesRequestAndRecoversSavedDelivery(t *testing.T) {
 			req.Body["product_id"] != "original-product" || req.Body["quantity"] != float64(1) {
 			t.Fatal("purchase replay changed its idempotency key or frozen request parameters")
 		}
+	}
+}
+
+func TestAltivoxPurchaseDoesNotReplayAndCanFulfillByOrderCode(t *testing.T) {
+	db := setupProcurementTestDB(t)
+	var posts atomic.Int32
+	var lookups atomic.Int32
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Source-Api-Key") != "test-altivox-key" {
+			t.Error("source key missing")
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		switch r.Method + " " + r.URL.Path {
+		case "POST /api/v1/internal-source/v1/orders":
+			posts.Add(1)
+			var body struct {
+				ClientOrderCode string `json:"clientOrderCode"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				t.Errorf("decode order: %v", err)
+			}
+			switch body.ClientOrderCode {
+			case "ALTIVOX-AMBIGUOUS":
+				w.WriteHeader(http.StatusServiceUnavailable)
+			case "ALTIVOX-ACCEPTED":
+				w.WriteHeader(http.StatusCreated)
+				fmt.Fprint(w, `{"success":true,"orderCode":"SRC-ACCEPTED"}`)
+			default:
+				t.Errorf("unexpected order reference %q", body.ClientOrderCode)
+				w.WriteHeader(http.StatusBadRequest)
+			}
+		case "GET /api/v1/internal-source/v1/orders/SRC-ACCEPTED":
+			lookups.Add(1)
+			fmt.Fprint(w, `{"orderCode":"SRC-ACCEPTED","status":"completed","deliveredText":"mock delivery"}`)
+		default:
+			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(server.Close)
+	previousTransport := http.DefaultTransport
+	http.DefaultTransport = server.Client().Transport
+	t.Cleanup(func() { http.DefaultTransport = previousTransport })
+
+	connections := newTestSiteConnectionService(db, "test-key", t.TempDir())
+	conn, err := connections.Create(siteconnectionapp.CreateInput{
+		Name: "AltivoxAI", BaseURL: server.URL, ApiKey: "test-altivox-key",
+		Protocol: constants.ConnectionProtocolAltivoxAI,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if conn.ApiKey != "" || conn.ApiSecret == "" || conn.ApiSecret == "test-altivox-key" {
+		t.Fatal("Source API Key must only be stored as an encrypted secret")
+	}
+
+	svc := newTestProcurementService(db, connections)
+	create := func(reference string) ProcurementOrder {
+		t.Helper()
+		order := createProcTestOrder(t, db, reference, constants.OrderStatusPaid, constants.FulfillmentTypeUpstream)
+		var mapping mappingdomain.Mapping
+		if err := db.Where("local_product_id = ?", order.Items[0].ProductID).FirstOrCreate(&mapping, mappingdomain.Mapping{
+			ConnectionID: conn.ID, LocalProductID: order.Items[0].ProductID,
+			UpstreamProductID: 123, ExternalProductID: "product-a", IsActive: true,
+		}).Error; err != nil {
+			t.Fatal(err)
+		}
+		if err := svc.CreateForOrder(order.ID); err != nil {
+			t.Fatal(err)
+		}
+		var purchase ProcurementOrder
+		if err := db.Where("local_order_id = ?", order.ID).First(&purchase).Error; err != nil {
+			t.Fatal(err)
+		}
+		return purchase
+	}
+	ambiguous := create("ALTIVOX-AMBIGUOUS")
+	if err := svc.SubmitToUpstream(ambiguous.ID); err == nil {
+		t.Fatal("expected the uncertain purchase to be rejected")
+	}
+	if err := db.First(&ambiguous, ambiguous.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if ambiguous.Status != constants.ProcurementStatusRejected || ambiguous.PurchaseStartedAt == nil || ambiguous.NextRetryAt != nil {
+		t.Fatalf("uncertain purchase lost its review state: %+v", ambiguous)
+	}
+	if err := svc.SubmitToUpstream(ambiguous.ID); !errors.Is(err, procurementcontract.ErrStatusInvalid) {
+		t.Fatalf("repeat submit: %v", err)
+	}
+	if err := svc.RetryManual(ambiguous.ID); !errors.Is(err, procurementcontract.ErrStatusInvalid) {
+		t.Fatalf("manual retry: %v", err)
+	}
+	if posts.Load() != 1 {
+		t.Fatalf("uncertain purchase submitted %d times", posts.Load())
+	}
+
+	accepted := create("ALTIVOX-ACCEPTED")
+	if err := svc.SubmitToUpstream(accepted.ID); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := svc.PollUpstreamStatus(accepted.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var deliveries []fulfillmentdomain.Fulfillment
+	if err := db.Where("order_id = ?", accepted.LocalOrderID).Find(&deliveries).Error; err != nil {
+		t.Fatal(err)
+	}
+	if len(deliveries) != 1 || deliveries[0].Payload != "mock delivery" || posts.Load() != 2 || lookups.Load() != 1 {
+		t.Fatalf("expected a single delivery from lookup, got deliveries=%d posts=%d lookups=%d", len(deliveries), posts.Load(), lookups.Load())
 	}
 }

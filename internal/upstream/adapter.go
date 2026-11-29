@@ -22,6 +22,8 @@ var (
 	// 旧版上游对下架商品返回 product_unavailable，新版改为 200 + is_active=false；
 	// 此错误仅作为旧版兼容兜底使用。
 	ErrUpstreamProductUnavailable = errors.New("upstream product unavailable")
+	// ErrUpstreamProductOutOfStock indicates absence from an available-products catalog.
+	ErrUpstreamProductOutOfStock = errors.New("upstream product out of stock")
 	// ErrUpstreamCancelNotAllowed 上游拒绝取消订单（如订单已付款），重试也不会成功
 	ErrUpstreamCancelNotAllowed = errors.New("upstream order cannot be canceled")
 )
@@ -197,6 +199,11 @@ func GetOrderDetail(ctx context.Context, adapter Adapter, id uint, code, currenc
 	return adapter.GetOrder(ctx, id)
 }
 
+// UsesFullCatalog reports which upstreams expose one unpaginated catalog.
+func UsesFullCatalog(protocol string) bool {
+	return protocol == constants.ConnectionProtocolCanboso || protocol == constants.ConnectionProtocolAltivoxAI
+}
+
 // NewAdapter 根据协议类型创建适配器
 func NewAdapter(conn *siteconnectiondomain.Connection, uploadsDir string) (Adapter, error) {
 	switch conn.Protocol {
@@ -204,6 +211,8 @@ func NewAdapter(conn *siteconnectiondomain.Connection, uploadsDir string) (Adapt
 		return NewDujiaoNextAdapter(conn, uploadsDir), nil
 	case constants.ConnectionProtocolCanboso:
 		return newCanbosoAdapter(conn, uploadsDir)
+	case constants.ConnectionProtocolAltivoxAI:
+		return newAltivoxAdapter(conn, uploadsDir)
 	default:
 		return nil, fmt.Errorf("unsupported protocol: %s", conn.Protocol)
 	}

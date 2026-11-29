@@ -68,8 +68,8 @@ func (s *Service) PollUpstreamStatus(procurementOrderID uint) error {
 	}
 
 	mappedStatus := mapProcurementUpstreamStatus(detail.Status)
-	if mappedStatus == "delivered" && procOrder.ExternalProductID != "" {
-		// Canboso order history never contains credentials.
+	if mappedStatus == "delivered" && procOrder.ExternalProductID != "" && detail.Fulfillment == nil {
+		// An order status alone does not include what the customer needs.
 		return nil
 	}
 	switch mappedStatus {
@@ -218,7 +218,7 @@ func (s *Service) syncAcceptedOrder(ctx context.Context, procOrder *procurementd
 	mappedStatus := mapProcurementUpstreamStatus(detail.Status)
 	switch mappedStatus {
 	case "delivered", "canceled", "refunded", "partially_refunded":
-		if mappedStatus == "delivered" && procOrder.ExternalProductID != "" {
+		if mappedStatus == "delivered" && procOrder.ExternalProductID != "" && detail.Fulfillment == nil {
 			return
 		}
 		fulfillment := detail.Fulfillment

@@ -70,9 +70,10 @@ type UpstreamConnection interface {
 	CancelOrder(ctx context.Context, orderID uint) error
 }
 
-// IdempotentPurchaseConnection identifies the account charged by a replayable purchase.
-type IdempotentPurchaseConnection interface {
+// ExternalPurchaseConnection identifies the upstream wallet and declares whether a purchase can be replayed.
+type ExternalPurchaseConnection interface {
 	PurchaseIdentity() string
+	SupportsPurchaseReplay() bool
 }
 
 type OrderCodeLookup interface {

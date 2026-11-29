@@ -102,7 +102,7 @@ func (a *CanbosoAdapter) request(ctx context.Context, method, endpoint string, q
 				} `json:"rateLimit"`
 			}
 			_ = json.NewDecoder(io.LimitReader(resp.Body, 4096)).Decode(&limited)
-			failure.retryAfter = canbosoRetryAfter(resp.Header.Get("Retry-After"), limited.RateLimit.RetryAfter)
+			failure.retryAfter = retryAfterDuration(resp.Header.Get("Retry-After"), limited.RateLimit.RetryAfter)
 			if endpoint == "products" && failure.retryAfter <= 0 {
 				failure.retryAfter = 30 * time.Second
 			}
@@ -116,7 +116,7 @@ func (a *CanbosoAdapter) request(ctx context.Context, method, endpoint string, q
 	return nil
 }
 
-func canbosoRetryAfter(header string, bodySeconds int64) time.Duration {
+func retryAfterDuration(header string, bodySeconds int64) time.Duration {
 	const maxDelay = 24 * time.Hour
 	if seconds, err := strconv.ParseInt(header, 10, 64); err == nil && seconds > bodySeconds {
 		bodySeconds = seconds
@@ -169,7 +169,7 @@ type canbosoProduct struct {
 
 // The admin catalog API uses numeric IDs and JavaScript numbers. The actual
 // product ID is persisted on the mapping and is used for all purchase requests.
-func canbosoCatalogID(id string) uint {
+func externalCatalogID(id string) uint {
 	digest := sha256.Sum256([]byte(id))
 	return uint(binary.BigEndian.Uint64(digest[:])%((1<<53)-1)) + 1
 }
@@ -199,7 +199,7 @@ func (a *CanbosoAdapter) fetchProducts(ctx context.Context) ([]UpstreamProduct, 
 		if item.Price.Amount.IsZero() {
 			continue
 		}
-		id := canbosoCatalogID(item.ID)
+		id := externalCatalogID(item.ID)
 		if seen[id] {
 			return nil, errors.New("duplicate Canboso catalog ID")
 		}
@@ -212,7 +212,7 @@ func (a *CanbosoAdapter) fetchProducts(ctx context.Context) ([]UpstreamProduct, 
 		}
 		product := UpstreamProduct{
 			ID: id, ExternalProductID: item.ID, Slug: fmt.Sprintf("canboso-%d", id),
-			Title: canbosoText(item.Name), Description: canbosoText(item.Description),
+			Title: catalogText(item.Name), Description: catalogText(item.Description),
 			PriceAmount: price, Currency: item.Price.Currency,
 			FulfillmentType: constants.FulfillmentTypeAuto, IsActive: true,
 			SKUs: []UpstreamSKU{{
@@ -232,7 +232,7 @@ func (a *CanbosoAdapter) fetchProducts(ctx context.Context) ([]UpstreamProduct, 
 	return products, nil
 }
 
-func canbosoText(value string) jsonmap.JSON {
+func catalogText(value string) jsonmap.JSON {
 	return jsonmap.JSON{"zh-CN": value, "zh-TW": value, "en-US": value}
 }
 
@@ -248,25 +248,17 @@ func (a *CanbosoAdapter) ListProducts(ctx context.Context, opts ListProductsOpts
 		pageSize = 50
 	}
 	if page == 1 || a.catalog == nil {
-		items, err := a.loadProducts(ctx, opts.ReuseSnapshot)
+		items, err := loadCatalogSnapshot(ctx, "canboso:"+a.PurchaseIdentity(), opts.ReuseSnapshot, a.fetchProducts)
 		if err != nil {
 			return nil, err
 		}
 		a.catalog = items
 	}
-	total := len(a.catalog)
-	start, end := total, total
-	if page-1 <= total/pageSize {
-		start = (page - 1) * pageSize
-		end = start + min(pageSize, total-start)
-	}
-	return &ProductListResult{
-		Total: total, Items: a.catalog[start:end], Page: page, PageSize: pageSize, FullSnapshot: true,
-	}, nil
+	return paginateCatalog(a.catalog, page, pageSize), nil
 }
 
 func (a *CanbosoAdapter) GetProduct(ctx context.Context, id uint) (*UpstreamProduct, error) {
-	products, err := a.loadProducts(ctx, false)
+	products, err := loadCatalogSnapshot(ctx, "canboso:"+a.PurchaseIdentity(), false, a.fetchProducts)
 	if err != nil {
 		return nil, err
 	}
@@ -366,7 +358,7 @@ func (a *CanbosoAdapter) CreateOrder(ctx context.Context, req CreateUpstreamOrde
 		}
 		return nil, err
 	}
-	if !response.Success || !validCanbosoOrderCode(response.Order.Code) || response.Payment.Amount == nil ||
+	if !response.Success || !validExternalOrderCode(response.Order.Code) || response.Payment.Amount == nil ||
 		response.Payment.Amount.IsNegative() || !canbosoCurrency(response.Payment.Currency) {
 		return nil, errors.New("invalid Canboso purchase response; check buyer order history")
 	}
@@ -381,7 +373,7 @@ func (a *CanbosoAdapter) CreateOrder(ctx context.Context, req CreateUpstreamOrde
 	return result, nil
 }
 
-func validCanbosoOrderCode(code string) bool {
+func validExternalOrderCode(code string) bool {
 	return len(code) > 0 && len(code) <= 100 && strings.IndexFunc(code, func(c rune) bool {
 		return !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' || c == '-')
 	}) == -1
@@ -392,7 +384,7 @@ func (a *CanbosoAdapter) GetOrder(context.Context, uint) (*UpstreamOrderDetail, 
 }
 
 func (a *CanbosoAdapter) GetOrderByCode(ctx context.Context, code, currency string) (*UpstreamOrderDetail, error) {
-	if !validCanbosoOrderCode(code) {
+	if !validExternalOrderCode(code) {
 		return nil, errors.New("invalid Canboso order code")
 	}
 	var response struct {

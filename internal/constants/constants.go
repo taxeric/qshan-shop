@@ -437,6 +437,7 @@ const (
 const (
 	ConnectionProtocolDujiaoNext = "dujiao-next"
 	ConnectionProtocolCanboso    = "canboso"
+	ConnectionProtocolAltivoxAI  = "altivoxai"
 )
 
 // API 凭证状态常量

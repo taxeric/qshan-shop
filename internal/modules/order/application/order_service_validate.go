@@ -252,7 +252,7 @@ func (s *OrderService) buildOrderResult(input orderCreateParams) (*orderBuildRes
 		if !input.SkipManualFormCheck && (fulfillmentType == constants.FulfillmentTypeManual ||
 			(fulfillmentType == constants.FulfillmentTypeUpstream && len(product.ManualFormSchemaJSON) > 0)) {
 			submission := resolveManualFormSubmission(manualFormData, product.ID, sku.ID)
-			normalizedSchema, normalizedSubmission, err := manualform.ValidateAndNormalize(product.ManualFormSchemaJSON, submission)
+			normalizedSchema, normalizedSubmission, err := manualform.ValidateAndNormalizeForQuantity(product.ManualFormSchemaJSON, submission, item.Quantity)
 			if err != nil {
 				return nil, err
 			}

@@ -94,7 +94,7 @@ func (s *Service) importUpstreamProduct(connectionID uint, upstreamProductID uin
 	defer cancel()
 
 	var upProduct *upstream.UpstreamProduct
-	if conn.Protocol == constants.ConnectionProtocolCanboso {
+	if upstream.UsesFullCatalog(conn.Protocol) {
 		catalog, listErr := listAllUpstreamProducts(ctx, adapter)
 		err = listErr
 		for i := range catalog {

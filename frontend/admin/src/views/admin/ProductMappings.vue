@@ -674,7 +674,9 @@ const handleBatchImport = async () => {
     return
   }
   const connectionId = Number(importConnectionId.value)
-  const isCanboso = connections.value.some((connection) => connection.id === connectionId && connection.protocol === 'canboso')
+  const usesFullCatalog = connections.value.some((connection) =>
+    connection.id === connectionId && ['canboso', 'altivoxai'].includes(connection.protocol ?? ''),
+  )
   importing.value = true
   importProgress.value = { done: 0, total: ids.length, success: 0 }
   const allResults: { upstream_product_id: number; success: boolean; error?: string }[] = []
@@ -698,7 +700,7 @@ const handleBatchImport = async () => {
       } catch (batchErr: any) {
         // The API client already reports the upstream error. Keep the remaining
         // selection in place so the operator can retry after the cooldown.
-        if (isCanboso) break
+        if (usesFullCatalog) break
         if (batchErr?.response?.status === 404) {
           // 后端不支持批量接口，逐条导入
           for (const id of batchIds) {

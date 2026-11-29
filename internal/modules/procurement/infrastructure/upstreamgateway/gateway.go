@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/dujiao-next/internal/constants"
+
 	procurementcontract "github.com/dujiao-next/internal/modules/procurement/contract"
 	siteconnectiondomain "github.com/dujiao-next/internal/modules/siteconnection/domain"
 	"github.com/dujiao-next/internal/upstream"
@@ -52,6 +54,10 @@ func (s *session) PurchaseIdentity() string {
 		return adapter.PurchaseIdentity()
 	}
 	return ""
+}
+
+func (s *session) SupportsPurchaseReplay() bool {
+	return s.connection.Protocol == constants.ConnectionProtocolCanboso
 }
 
 func (s *session) CallbackURL() string    { return s.connection.CallbackURL }

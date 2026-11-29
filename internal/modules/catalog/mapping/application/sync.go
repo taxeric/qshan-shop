@@ -54,6 +54,9 @@ func (s *Service) SyncProduct(mappingID uint) error {
 
 	upProduct, err := adapter.GetProduct(ctx, mapping.UpstreamProductID)
 	if err != nil {
+		if errors.Is(err, upstream.ErrUpstreamProductOutOfStock) {
+			return s.markUpstreamOutOfStock(mapping.ID, time.Now())
+		}
 		// 上游软删除 → 标记本地为 deleted，自动停用映射
 		if errors.Is(err, upstream.ErrUpstreamProductDeleted) {
 			now := time.Now()
@@ -303,6 +306,21 @@ func (s *Service) syncUpstreamWholesalePrices(mapping *mappingdomain.Mapping, lo
 //   - 所有本地 SKU 下架
 //   - mapping.UpstreamStatus 写入对应状态
 //   - status==deleted 时同时停用映射（IsActive=false），避免后续白白调上游
+func (s *Service) markUpstreamOutOfStock(mappingID uint, now time.Time) error {
+	skuMappings, err := s.skuMappings.ListByProductMapping(mappingID)
+	if err != nil {
+		return err
+	}
+	for i := range skuMappings {
+		skuMappings[i].UpstreamStock = 0
+		skuMappings[i].StockSyncedAt = &now
+		if err := s.skuMappings.Update(&skuMappings[i]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (s *Service) markUpstreamUnavailable(mapping *mappingdomain.Mapping, status string, now time.Time) error {
 	// 本地商品下架
 	localProduct, err := s.products.GetByID(strconv.FormatUint(uint64(mapping.LocalProductID), 10))
@@ -521,7 +539,7 @@ func (s *Service) SyncConnectionStock(connectionID uint, connMappings []mappingd
 	// 距离上次全量超过阈值则强制走全量，用于发现上游下架/删除。
 	// 全量间隔跟随增量同步间隔联动（≥24h），避免用户把间隔调长后全量反而每次都触发。
 	fullSyncInterval := s.computeFullSyncInterval()
-	if conn.Protocol == constants.ConnectionProtocolCanboso {
+	if upstream.UsesFullCatalog(conn.Protocol) {
 		updatedAfter = nil
 	}
 	if updatedAfter != nil {
@@ -638,7 +656,13 @@ func (s *Service) SyncConnectionStock(connectionID uint, connMappings []mappingd
 			// 全量模式 + 上游真实支持 include_inactive + 本次拉取完整：
 			// 下架商品也应在列表中，仍然 missing 即说明上游已软删除。
 			if fullSnapshot && fetchComplete {
-				_ = s.markUpstreamUnavailable(mapping, mappingdomain.UpstreamStatusInactive, now)
+				if conn.Protocol == constants.ConnectionProtocolAltivoxAI {
+					if err := s.markUpstreamOutOfStock(mapping.ID, now); err != nil {
+						return fmt.Errorf("update AltivoxAI stock for mapping %d: %w", mapping.ID, err)
+					}
+				} else {
+					_ = s.markUpstreamUnavailable(mapping, mappingdomain.UpstreamStatusInactive, now)
+				}
 				continue
 			}
 			if includesInactive && fetchComplete {

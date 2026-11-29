@@ -45,14 +45,16 @@ const form = reactive({
   auto_sync_price: 'false',
 })
 const reapplyingId = ref<number | null>(null)
-const canbosoBaseURL = 'https://canboso.com'
-const isCanboso = computed(() => form.protocol === 'canboso')
+const sourceBaseURLs: Record<string, string> = {
+  canboso: 'https://canboso.com',
+  altivoxai: 'https://api.altivoxai.com',
+}
+const usesSourceKey = computed(() => Boolean(sourceBaseURLs[form.protocol]))
+const sourceKeyField = computed(() => form.protocol === 'altivoxai' ? 'sourceKey' : 'buyerKey')
 watch(() => form.protocol, (protocol, previous) => {
   if (isEditing.value) return
-  if (protocol === 'canboso' && !form.base_url) {
-    form.base_url = canbosoBaseURL
-  } else if (previous === 'canboso' && form.base_url === canbosoBaseURL) {
-    form.base_url = ''
+  if (!form.base_url || form.base_url === sourceBaseURLs[previous]) {
+    form.base_url = sourceBaseURLs[protocol] ?? ''
   }
 })
 
@@ -122,7 +124,7 @@ const loadUpstreamCategories = async () => {
 const siteConnectionSchema = {
   name: [rules.required()],
   base_url: [rules.required(), rules.url()],
-  api_key: [(value: unknown) => isCanboso.value && isEditing.value
+  api_key: [(value: unknown) => usesSourceKey.value && isEditing.value
     ? true
     : rules.required(t('siteConnections.form.apiKeyRequired'))(value)],
 }
@@ -316,7 +318,7 @@ const handlePing = async (conn: AdminSiteConnection) => {
   try {
     const { data } = await adminAPI.pingSiteConnection(conn.id)
     const result = data.data as { balance?: string; currency?: string } | null
-    notifySuccess(conn.protocol === 'canboso' && result?.balance != null && result.currency
+    notifySuccess(sourceBaseURLs[conn.protocol ?? ''] && result?.balance != null && result.currency
       ? t('siteConnections.ping.walletBalance', result)
       : t('siteConnections.ping.success'))
     fetchConnections(pagination.page)
@@ -516,29 +518,30 @@ onMounted(() => {
                 <SelectContent>
                   <SelectItem value="dujiao-next">dujiao-next</SelectItem>
                   <SelectItem value="canboso">Canboso</SelectItem>
+                  <SelectItem value="altivoxai">AltivoxAI</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div>
               <label class="mb-1.5 block text-xs font-medium text-muted-foreground">{{ t('siteConnections.form.baseUrl') }}</label>
-              <Input v-model="form.base_url" :readonly="isCanboso && isEditing" required :placeholder="t('siteConnections.form.baseUrlPlaceholder')" />
+              <Input v-model="form.base_url" :readonly="usesSourceKey && isEditing" required :placeholder="t('siteConnections.form.baseUrlPlaceholder')" />
               <p v-if="errors.base_url" class="text-xs text-destructive mt-1">{{ errors.base_url }}</p>
             </div>
             <div>
-              <label class="mb-1.5 block text-xs font-medium text-muted-foreground">{{ t(isCanboso ? 'siteConnections.form.buyerKey' : 'siteConnections.form.apiKey') }}</label>
+              <label class="mb-1.5 block text-xs font-medium text-muted-foreground">{{ t(usesSourceKey ? `siteConnections.form.${sourceKeyField}` : 'siteConnections.form.apiKey') }}</label>
               <Input
                 v-model="form.api_key"
-                :type="isCanboso ? 'password' : 'text'"
-                :autocomplete="isCanboso ? 'new-password' : undefined"
-                :placeholder="t(isCanboso && isEditing ? 'siteConnections.form.buyerKeyKeep' : 'siteConnections.form.apiKeyPlaceholder')"
+                :type="usesSourceKey ? 'password' : 'text'"
+                :autocomplete="usesSourceKey ? 'new-password' : undefined"
+                :placeholder="t(usesSourceKey && isEditing ? `siteConnections.form.${sourceKeyField}Keep` : 'siteConnections.form.apiKeyPlaceholder')"
               />
               <p v-if="errors.api_key" class="text-xs text-destructive mt-1">{{ errors.api_key }}</p>
             </div>
-            <div v-if="!isCanboso">
+            <div v-if="!usesSourceKey">
               <label class="mb-1.5 block text-xs font-medium text-muted-foreground">{{ t('siteConnections.form.apiSecret') }}</label>
               <Input v-model="form.api_secret" type="password" :placeholder="t('siteConnections.form.apiSecretPlaceholder')" />
             </div>
-            <div v-if="!isCanboso">
+            <div v-if="!usesSourceKey">
               <label class="mb-1.5 block text-xs font-medium text-muted-foreground">{{ t('siteConnections.form.callbackUrl') }}</label>
               <Input v-model="form.callback_url" :placeholder="t('siteConnections.form.callbackUrlPlaceholder')" />
             </div>
@@ -596,7 +599,7 @@ onMounted(() => {
               </div>
             </div>
 
-            <div v-if="!isCanboso" class="mt-4">
+            <div v-if="!usesSourceKey" class="mt-4">
               <div class="flex items-center justify-between gap-2">
                 <label class="block text-xs font-medium text-muted-foreground">{{ t('siteConnections.form.categoryMarkups') }}</label>
                 <Button

@@ -35,16 +35,17 @@ var phonePattern = regexp.MustCompile(`^\+?[0-9\-()\s]{6,20}$`)
 var manualFormFieldKeyPattern = regexp.MustCompile(`^[a-z0-9_]{1,64}$`)
 
 type manualFormField struct {
-	Key         string
-	Type        string
-	Label       jsonmap.JSON
-	Placeholder jsonmap.JSON
-	Required    bool
-	Regex       string
-	Min         *float64
-	Max         *float64
-	MaxLen      *int
-	Options     []string
+	Key          string
+	Type         string
+	Label        jsonmap.JSON
+	Placeholder  jsonmap.JSON
+	Required     bool
+	Regex        string
+	Min          *float64
+	Max          *float64
+	MaxLen       *int
+	Options      []string
+	EmailPerUnit bool
 }
 
 type manualFormSchema struct {
@@ -53,11 +54,15 @@ type manualFormSchema struct {
 
 // ValidateAndNormalize 校验表单结构和提交值，并返回可持久化的规范化快照。
 func ValidateAndNormalize(schemaJSON jsonmap.JSON, submissionJSON jsonmap.JSON) (jsonmap.JSON, jsonmap.JSON, error) {
+	return ValidateAndNormalizeForQuantity(schemaJSON, submissionJSON, 1)
+}
+
+func ValidateAndNormalizeForQuantity(schemaJSON jsonmap.JSON, submissionJSON jsonmap.JSON, quantity int) (jsonmap.JSON, jsonmap.JSON, error) {
 	schema, normalizedSchema, err := parseManualFormSchema(schemaJSON)
 	if err != nil {
 		return nil, nil, err
 	}
-	normalizedSubmission, err := normalizeManualFormSubmission(schema, submissionJSON)
+	normalizedSubmission, err := normalizeManualFormSubmission(schema, submissionJSON, quantity)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -122,6 +127,10 @@ func parseManualFormSchema(schemaJSON jsonmap.JSON) (*manualFormSchema, jsonmap.
 		if err != nil {
 			return nil, nil, err
 		}
+		emailPerUnit, err := parseBoolFieldStrict(fieldMap, "email_per_unit")
+		if err != nil || emailPerUnit && typeValue != manualFormTypeTextarea {
+			return nil, nil, ErrSchemaInvalid
+		}
 		regex, err := parseOptionalTrimmedStringStrict(fieldMap, "regex")
 		if err != nil {
 			return nil, nil, err
@@ -160,16 +169,17 @@ func parseManualFormSchema(schemaJSON jsonmap.JSON) (*manualFormSchema, jsonmap.
 		}
 
 		field := manualFormField{
-			Key:         key,
-			Type:        typeValue,
-			Label:       label,
-			Placeholder: placeholder,
-			Required:    required,
-			Regex:       regex,
-			Min:         min,
-			Max:         max,
-			MaxLen:      maxLen,
-			Options:     options,
+			Key:          key,
+			Type:         typeValue,
+			Label:        label,
+			Placeholder:  placeholder,
+			Required:     required,
+			Regex:        regex,
+			Min:          min,
+			Max:          max,
+			MaxLen:       maxLen,
+			Options:      options,
+			EmailPerUnit: emailPerUnit,
 		}
 		result.Fields = append(result.Fields, field)
 
@@ -177,6 +187,9 @@ func parseManualFormSchema(schemaJSON jsonmap.JSON) (*manualFormSchema, jsonmap.
 			"key":      key,
 			"type":     typeValue,
 			"required": required,
+		}
+		if emailPerUnit {
+			normalizedField["email_per_unit"] = true
 		}
 		if len(label) > 0 {
 			normalizedField["label"] = label
@@ -210,7 +223,7 @@ func parseManualFormSchema(schemaJSON jsonmap.JSON) (*manualFormSchema, jsonmap.
 	return result, normalizedSchema, nil
 }
 
-func normalizeManualFormSubmission(schema *manualFormSchema, submissionJSON jsonmap.JSON) (jsonmap.JSON, error) {
+func normalizeManualFormSubmission(schema *manualFormSchema, submissionJSON jsonmap.JSON, quantity int) (jsonmap.JSON, error) {
 	if schema == nil {
 		return nil, ErrSchemaInvalid
 	}
@@ -260,10 +273,35 @@ func normalizeManualFormSubmission(schema *manualFormSchema, submissionJSON json
 			}
 			continue
 		}
+		if field.EmailPerUnit {
+			emails, err := NormalizeEmailLines(normalizedValue.(string), quantity)
+			if err != nil {
+				return nil, err
+			}
+			normalizedValue = emails
+		}
 		normalized[field.Key] = normalizedValue
 	}
 
 	return normalized, nil
+}
+
+// NormalizeEmailLines validates the one-address-per-item format shared by
+// checkout and upstream procurement.
+func NormalizeEmailLines(raw string, quantity int) (string, error) {
+	addresses := strings.Split(strings.TrimSpace(raw), "\n")
+	if len(addresses) != quantity {
+		return "", ErrFieldInvalid
+	}
+	for i, value := range addresses {
+		value = strings.TrimSpace(value)
+		addr, err := mail.ParseAddress(value)
+		if err != nil || addr.Address != value {
+			return "", ErrFieldInvalid
+		}
+		addresses[i] = value
+	}
+	return strings.Join(addresses, "\n"), nil
 }
 
 func normalizeManualFormFieldValue(field manualFormField, rawValue interface{}) (interface{}, bool, error) {
