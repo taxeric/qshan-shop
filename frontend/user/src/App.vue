@@ -1,5 +1,5 @@
 <template>
-  <div id="app" class="min-h-screen bg-background text-foreground flex flex-col">
+  <div id="app" :class="{ 'qshan-store': activeTemplate === 'classic' && !isResellerConsole }" class="min-h-screen bg-background text-foreground flex flex-col">
     <!-- 首次访问还不知道站点用哪套模板时先不渲染外壳，等配置返回（见 shellReady） -->
     <template v-if="shellReady">
       <!-- vault 模板：自带顶栏/页脚的外壳包裹页面（控制台仍走下方分支） -->
@@ -26,8 +26,17 @@
 
       <!-- classic 模板 / 分销控制台（保持原有结构不变） -->
       <template v-else>
-        <Navbar v-if="!isResellerConsole" />
-        <main class="flex-1" :class="isResellerConsole ? '' : 'pb-14 lg:pb-0'">
+        <img
+          v-if="!isResellerConsole"
+          :src="winterCityArtwork"
+          class="qshan-city-backdrop"
+          alt=""
+          aria-hidden="true"
+          fetchpriority="high"
+        />
+        <Navbar v-if="!isResellerConsole" :snow-enabled="snowEnabled" @toggle-snow="snowEnabled = !snowEnabled" />
+        <WinterSnow v-if="!isResellerConsole && snowEnabled" />
+        <main class="flex-1" :class="isResellerConsole ? '' : 'qshan-store-main pb-14 lg:pb-0'">
           <ErrorBoundary>
             <RouterView v-slot="{ Component }">
               <Transition name="page-fade" mode="out-in">
@@ -54,6 +63,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAppStore } from './stores/app'
 import { getActiveTemplate, hasTemplateHint, rememberTemplate } from './templates/registry'
 import Navbar from './components/Navbar.vue'
+import winterCityArtwork from './assets/qshan/winter-city.webp'
+import WinterSnow from './templates/classic/WinterSnow.vue'
 import Footer from './components/Footer.vue'
 import Loading from './components/Loading.vue'
 import Toast from './components/Toast.vue'
@@ -61,6 +72,11 @@ import ConfirmDialog from './components/ConfirmDialog.vue'
 import ErrorBoundary from './components/ErrorBoundary.vue'
 import BackToTop from './components/BackToTop.vue'
 import MobileBottomNav from './components/MobileBottomNav.vue'
+import '@fontsource/rubik/latin-400.css'
+import '@fontsource/rubik/latin-500.css'
+import '@fontsource/rubik/latin-600.css'
+import '@fontsource/rubik/latin-700.css'
+import './templates/classic/styles/qshan.css'
 
 // 独立模板外壳按需加载，classic 用户不会拉取其 chunk/样式
 const VaultLayout = defineAsyncComponent(() => import('./templates/vault/layout/VaultLayout.vue'))
@@ -69,6 +85,7 @@ const AtelierLayout = defineAsyncComponent(() => import('./templates/atelier/lay
 // config 由 router.beforeEach 统一加载，无需在此重复调用
 const appStore = useAppStore()
 const route = useRoute()
+const snowEnabled = ref(true)
 const isResellerConsole = computed(() => route.meta.resellerConsole === true)
 // getActiveTemplate 读取 appStore.config（响应式），config 加载后会重新计算
 const activeTemplate = computed(() => getActiveTemplate())

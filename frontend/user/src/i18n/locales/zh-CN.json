@@ -1,6 +1,13 @@
 {
+  "qshan": {
+    "actions": {
+      "openMenu": "打开菜单",
+      "pauseSnow": "关闭飘雪",
+      "resumeSnow": "开启飘雪"
+    }
+  },
   "common": {
-    "siteName": "Dujiao-Next",
+    "siteName": "qshan-shop",
     "loading": "加载中...",
     "error": "错误",
     "success": "成功",

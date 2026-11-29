@@ -1,17 +1,19 @@
 <template>
   <div class="product-detail-page min-h-screen bg-background pb-16 pt-24 text-foreground">
-    <div class="container mx-auto px-4">
+    <div class="qshan-width">
       <!-- Loading Skeleton -->
       <div v-if="loading" class="space-y-6" aria-hidden="true">
         <div class="h-5 w-48 rounded theme-skeleton"></div>
-        <div class="grid gap-5 lg:grid-cols-12 lg:gap-6">
-          <div class="aspect-[4/3] rounded-[28px] theme-skeleton lg:col-span-7"></div>
-          <div class="theme-float space-y-5 rounded-[28px] bg-card p-6 md:p-8 lg:col-span-5">
-            <div class="h-3 w-24 rounded theme-skeleton"></div>
-            <div class="h-8 w-3/4 rounded theme-skeleton"></div>
-            <div class="h-4 w-full rounded theme-skeleton"></div>
+        <div class="grid gap-5 lg:grid-cols-12 lg:gap-8">
+          <div class="space-y-4 py-5 lg:col-span-7">
+            <div class="h-4 w-24 rounded theme-skeleton"></div>
+            <div class="h-12 w-4/5 rounded theme-skeleton"></div>
+            <div class="h-5 w-2/3 rounded theme-skeleton"></div>
+          </div>
+          <div class="qshan-commerce-panel space-y-5 border bg-card p-6 lg:col-span-5">
+            <div class="h-4 w-24 rounded theme-skeleton"></div>
             <div class="h-10 w-40 rounded theme-skeleton"></div>
-            <div class="h-12 w-full rounded-full theme-skeleton"></div>
+            <div class="h-12 w-full rounded theme-skeleton"></div>
           </div>
         </div>
       </div>
@@ -27,29 +29,25 @@
           ]"
         />
 
-        <!-- 大屏：左列图片 + 详情，右列购买面板跟随滚动；小屏按 图片 → 购买 → 详情 顺序堆叠 -->
-        <div class="grid gap-5 lg:grid-cols-12 lg:gap-6">
-          <ProductStage
-            class="lg:col-span-7"
-            :images="images"
-            :current-image="currentImage"
-            :product-title="getLocalizedText(product.title)"
-            :product-id="product.id"
-            @update:current-image="currentImage = $event"
-          />
-
-          <div class="buy-panel theme-float rounded-[22px] bg-card p-5 md:rounded-[28px] md:p-8 lg:sticky lg:top-24 lg:col-span-5 lg:row-span-2 lg:self-start lg:overflow-y-auto">
-            <div v-if="categoryName" class="mb-2 line-clamp-1 text-[13px] text-muted-foreground">{{ categoryName }}</div>
-
-            <h1 class="text-balance text-2xl font-bold leading-snug tracking-tight md:text-[28px]">
-              {{ getLocalizedText(product.title) }}
-            </h1>
-
-            <p v-if="getLocalizedText(product.description)" class="mt-3 text-[15px] leading-relaxed text-muted-foreground">
+        <div class="grid gap-5 lg:grid-cols-12 lg:gap-8">
+          <section class="qshan-detail-overview lg:col-span-7">
+            <p v-if="categoryName" class="qshan-detail-category">{{ categoryName }}</p>
+            <h1>{{ getLocalizedText(product.title) }}</h1>
+            <p v-if="getLocalizedText(product.description)" class="qshan-detail-description">
               {{ getLocalizedText(product.description) }}
             </p>
+            <ProductStage
+              v-if="images.length"
+              class="mt-6"
+              :images="images"
+              :current-image="currentImage"
+              :product-title="getLocalizedText(product.title)"
+              @update:current-image="currentImage = $event"
+            />
+          </section>
 
-            <div class="mt-4 flex flex-wrap items-center gap-1.5">
+          <div class="buy-panel qshan-commerce-panel border bg-card p-5 md:p-8 lg:sticky lg:top-24 lg:col-span-5 lg:row-span-2 lg:self-start lg:overflow-y-auto">
+            <div class="flex flex-wrap items-center gap-1.5">
               <Badge :variant="product.purchase_type === 'guest' ? 'warning' : 'success'">
                 <UserPlus v-if="product.purchase_type === 'guest'" class="h-3 w-3" />
                 <Lock v-else class="h-3 w-3" />
@@ -196,7 +194,7 @@
           </div>
 
           <div v-if="product.content || relatedPosts.length" class="min-w-0 space-y-5 lg:col-span-7 lg:space-y-6">
-            <section v-if="product.content" class="theme-float rounded-[22px] bg-card p-5 md:rounded-[28px] md:p-8">
+            <section v-if="product.content" class="qshan-commerce-panel border bg-card p-5 md:rounded-xl md:p-8">
               <h2 class="mb-5 text-[19px] font-bold tracking-tight md:text-[22px]">{{ t('productDetail.details') }}</h2>
               <div
                 v-html="processHtmlForDisplay(getLocalizedText(product.content))"

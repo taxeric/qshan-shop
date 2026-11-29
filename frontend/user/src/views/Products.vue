@@ -1,7 +1,6 @@
 <template>
-  <div class="products-page min-h-screen bg-background pb-16 pt-24 text-foreground">
-    <h1 class="sr-only">{{ t('nav.products') }}</h1>
-    <ProductCatalog home-route-name="products" @category-name="seoCategoryName = $event" />
+  <div class="products-page qshan-products-page min-h-screen bg-background pb-16 text-foreground">
+    <ProductCatalog home-route-name="products" heading="h1" @category-name="seoCategoryName = $event" />
   </div>
 </template>
 

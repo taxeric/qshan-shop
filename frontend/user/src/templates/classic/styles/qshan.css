@@ -1,0 +1,822 @@
+/* The winter storefront has a fixed night palette, independent of the system theme. */
+:root:has(.qshan-store) {
+  color-scheme: dark;
+  --ui-bg-page: #080f22;
+  --ui-bg-elevated: #101c35;
+  --ui-bg-soft: #142541;
+  --ui-bg-muted: #192c4c;
+  --ui-bg-overlay: #0b152bcc;
+  --ui-bg-overlay-strong: #101c35f5;
+  --ui-text-primary: #edf4ff;
+  --ui-text-secondary: #d3e2f8;
+  --ui-text-muted: #9fb3d4;
+  --ui-text-on-accent: #091528;
+  --ui-accent: #a8d7ff;
+  --ui-accent-hover: #d5eaff;
+  --ui-accent-soft: #1d3659;
+  --ui-border: #2b4064;
+  --ui-border-strong: #49658f;
+  --ui-focus-ring: #a8d7ff55;
+  --ui-success: #88e7cb;
+  --ui-success-soft: #123831;
+  --ui-warning: #ffd48c;
+  --ui-warning-soft: #392e2b;
+  --ui-danger: #ff9ea9;
+  --ui-danger-soft: #3b253c;
+  --ui-info: #a8d7ff;
+  --ui-info-soft: #1d3659;
+  --ui-radius-sm: .25rem;
+  --ui-radius-md: .375rem;
+  --ui-radius-lg: .5rem;
+  --ui-radius-xl: .65rem;
+  --ui-shadow-soft: 0 8px 25px -19px #000a;
+  --ui-shadow-card: 0 12px 30px -22px #000e;
+  --qshan-hero-surface: #101e38;
+  --qshan-display-font: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, "PingFang SC", monospace;
+}
+
+.qshan-store {
+  position: relative;
+  isolation: isolate;
+  font-family: "Rubik", system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+.qshan-city-backdrop,
+.qshan-store::before {
+  position: fixed;
+  pointer-events: none;
+}
+
+.qshan-city-backdrop {
+  z-index: -2;
+  right: 0;
+  bottom: 0;
+  width: min(78vw, 122svh, 84rem);
+  max-width: none;
+  height: auto;
+  image-rendering: pixelated;
+  mask-image: linear-gradient(90deg, transparent, #000 28%), linear-gradient(180deg, transparent, #000 22%);
+  mask-composite: intersect;
+}
+
+.qshan-store::before {
+  z-index: -1;
+  inset: 0;
+  content: "";
+  background: linear-gradient(90deg, #080f22a8, #080f222b);
+}
+
+.qshan-store-main > .bg-background {
+  background-color: transparent;
+}
+
+.qshan-width {
+  width: min(100% - 3rem, 77.5rem);
+  margin-inline: auto;
+}
+
+.qshan-bar {
+  border-top: 2px solid var(--ui-accent);
+}
+
+.qshan-bar-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(1rem, 2.5vw, 3rem);
+  min-height: 4.125rem;
+}
+
+.qshan-wordmark {
+  display: flex;
+  align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 17rem;
+  gap: .65rem;
+  font-family: var(--qshan-display-font);
+  font-size: 1.22rem;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: -.05em;
+}
+
+.qshan-mark {
+  display: grid;
+  flex: 0 0 2.25rem;
+  height: 2.25rem;
+  place-items: center;
+  border-radius: .375rem;
+  background: var(--ui-accent);
+  color: var(--ui-text-on-accent);
+}
+
+.qshan-peak {
+  width: 1.375rem;
+  height: 1.125rem;
+  background: currentColor;
+  clip-path: polygon(
+    0 100%, 0 78%, 13% 78%, 13% 56%, 26% 56%, 26% 34%, 39% 34%, 39% 12%,
+    52% 12%, 52% 34%, 65% 34%, 65% 56%, 77% 56%, 77% 44%, 90% 44%,
+    90% 67%, 100% 67%, 100% 100%
+  );
+}
+
+.qshan-bar-links {
+  align-self: stretch;
+  align-items: stretch;
+  margin-right: auto;
+  gap: .2rem;
+}
+
+.qshan-bar-links > a {
+  height: auto;
+  padding-inline: .75rem;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  font-weight: 500;
+}
+
+.qshan-bar-links > a > svg {
+  display: none;
+}
+
+.qshan-bar-links > .qshan-nav-active {
+  border-bottom-color: var(--ui-accent);
+  color: var(--ui-accent);
+}
+
+.qshan-home {
+  padding-top: 6.5rem;
+  padding-bottom: 4rem;
+}
+
+.qshan-hero {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  min-height: clamp(23rem, 33vw, 29rem);
+  background: var(--qshan-hero-surface);
+  color: var(--ui-text-primary);
+  border: 1px solid var(--ui-border);
+  border-radius: .65rem;
+  overflow: hidden;
+}
+
+.qshan-hero::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  content: "";
+  background: linear-gradient(90deg, #101e38 25%, #101e3880 49%, #101e3800 76%);
+  pointer-events: none;
+}
+
+.qshan-hero-copy {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: .85rem;
+  width: min(59%, 43rem);
+  padding: clamp(1.5rem, 4.2vw, 4rem);
+}
+
+.qshan-hero h1 {
+  max-width: 11em;
+  font-size: clamp(2.5rem, 5vw, 4.6rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -.045em;
+  text-wrap: balance;
+}
+
+.qshan-hero p {
+  max-width: 36ch;
+  font-size: clamp(.95rem, 1.3vw, 1.075rem);
+  color: var(--ui-text-secondary);
+  line-height: 1.65;
+}
+
+.qshan-hero-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .75rem;
+  padding: .7rem .9rem;
+  min-height: 2.75rem;
+  margin-top: .65rem;
+  border-radius: .375rem;
+  background: var(--ui-accent);
+  color: var(--ui-text-on-accent);
+  cursor: pointer;
+  font-size: .875rem;
+  font-weight: 600;
+  transition: background 160ms ease;
+}
+
+.qshan-hero-action:hover {
+  background: var(--ui-accent-hover);
+}
+
+.qshan-hero-action svg,
+.qshan-journal svg,
+.qshan-product-buy svg {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+}
+
+.qshan-hero-media {
+  position: absolute;
+  z-index: -2;
+  inset: 0 0 0 24%;
+  overflow: hidden;
+}
+
+.qshan-hero-image {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 62% 31%;
+  inset: 0;
+}
+
+.qshan-hero-controls {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: .25rem;
+  padding-inline: .4rem;
+  inset: auto .9rem .9rem auto;
+  z-index: 1;
+  background: var(--ui-bg-elevated);
+  border-radius: .375rem;
+}
+
+.qshan-hero-controls > button {
+  cursor: pointer;
+  width: 1.5rem;
+  height: 1.75rem;
+}
+
+.qshan-hero-controls > button::after {
+  content: "";
+  display: block;
+  height: 2px;
+  margin-inline: .2rem;
+  background: var(--ui-border-strong);
+}
+
+.qshan-hero-controls > button.is-active::after {
+  background: var(--ui-accent);
+}
+
+.qshan-catalog-section {
+  scroll-margin-top: 5.2rem;
+}
+
+.qshan-hero + .qshan-catalog-section {
+  margin-top: 3rem;
+}
+
+.qshan-products-page {
+  padding-top: 6.5rem;
+}
+
+.qshan-catalog-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: 1rem;
+  padding-bottom: 1.15rem;
+  border-bottom: 1px solid var(--ui-border-strong);
+}
+
+.qshan-catalog-header h1,
+.qshan-catalog-header h2,
+.qshan-journal h2 {
+  font-size: clamp(1.6rem, 2.85vw, 2.55rem);
+  line-height: 1.12;
+  font-weight: 650;
+  letter-spacing: -.035em;
+}
+
+.qshan-search {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  width: min(20rem, 100%);
+  padding-inline: .75rem;
+  min-height: 2.75rem;
+  border: 1px solid var(--ui-border);
+  border-radius: .375rem;
+  background: var(--ui-bg-elevated);
+  color: var(--ui-text-muted);
+}
+
+.qshan-search:focus-within {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
+}
+
+.qshan-search input {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.65rem;
+  font-size: .875rem;
+  color: var(--ui-text-primary);
+  outline: none;
+}
+
+.qshan-search input::placeholder {
+  color: var(--ui-text-muted);
+}
+
+.qshan-search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.qshan-search svg {
+  width: 1.05rem;
+  height: 1.05rem;
+  flex-shrink: 0;
+}
+
+.qshan-search button {
+  cursor: pointer;
+  padding: .25rem;
+}
+
+.qshan-categories,
+.qshan-subcategories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem;
+  align-items: center;
+  padding-block: .85rem;
+}
+
+.qshan-subcategories {
+  padding: .25rem 0 .65rem .75rem;
+  border-left: 2px solid var(--ui-border-strong);
+}
+
+.qshan-categories button,
+.qshan-subcategories button {
+  padding: .45rem .7rem;
+  min-height: 2.3rem;
+  border: 1px solid var(--ui-border);
+  border-radius: .375rem;
+  color: var(--ui-text-secondary);
+  background: var(--ui-bg-elevated);
+  font-size: .82rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background 160ms ease, color 160ms ease;
+}
+
+.qshan-categories button:hover,
+.qshan-subcategories button:hover {
+  background: var(--ui-accent-soft);
+}
+
+.qshan-categories button[aria-pressed="true"],
+.qshan-subcategories button[aria-pressed="true"] {
+  background: var(--ui-accent);
+  border-color: var(--ui-accent);
+  color: var(--ui-text-on-accent);
+}
+
+.qshan-products {
+  padding-top: 1.1rem;
+}
+
+.qshan-catalog-group {
+  margin-bottom: 2.2rem;
+}
+
+.qshan-group-heading {
+  margin-bottom: .8rem;
+  padding-top: .9rem;
+  border-top: 1px solid var(--ui-border);
+}
+
+.qshan-group-heading h2 {
+  letter-spacing: -.035em;
+}
+
+.qshan-group-link,
+.qshan-journal header a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .25rem;
+  padding-block: .4rem;
+  color: var(--ui-accent);
+  font-size: .8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.qshan-group-link:hover,
+.qshan-journal a:hover {
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+
+.qshan-product-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .7rem;
+}
+
+.qshan-product-card,
+.qshan-catalog-placeholder,
+.qshan-list-group {
+  border: 1px solid var(--ui-border);
+  background: color-mix(in srgb, var(--ui-bg-elevated) 91%, transparent);
+  border-radius: .5rem;
+  padding: .9rem;
+}
+
+.qshan-product-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: .45rem;
+  transition: border-color 150ms ease, background 150ms ease;
+  box-shadow: inset 0 1px #b9d7ff12;
+}
+
+.qshan-product-card:hover,
+.qshan-product-card:focus-within {
+  border-color: var(--ui-accent);
+  background: var(--ui-bg-soft);
+}
+
+.qshan-product-identity {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+}
+
+.qshan-product-icon {
+  display: grid;
+  position: relative;
+  flex: 0 0 2.35rem;
+  height: 2.35rem;
+  place-items: center;
+  overflow: hidden;
+  border-radius: .375rem;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+}
+
+.qshan-product-icon > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.qshan-product-row {
+  border: 1px solid transparent;
+  border-radius: .375rem;
+}
+
+.qshan-product-row:hover,
+.qshan-product-row:focus-within {
+  border-color: var(--ui-border-strong);
+}
+
+.qshan-product-row .qshan-product-buy {
+  display: inline-flex;
+  width: auto;
+}
+
+.qshan-product-icon > svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.qshan-product-flag {
+  border-radius: .25rem;
+  padding: .18rem .4rem;
+  font-size: .7rem;
+  font-weight: 600;
+}
+
+.qshan-product-card h3 {
+  margin-top: .25rem;
+  line-height: 1.4;
+  font-size: .98rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.qshan-product-link::after {
+  position: absolute;
+  content: "";
+  inset: 0;
+  border-radius: .5rem;
+}
+
+.qshan-product-link:focus-visible::after {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
+}
+
+.qshan-product-meta,
+.qshan-product-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem .65rem;
+  color: var(--ui-text-muted);
+  font-size: .75rem;
+  line-height: 1.4;
+}
+
+.qshan-product-tags span {
+  background: var(--ui-bg-soft);
+  padding: .1rem .3rem;
+  border-radius: .25rem;
+}
+
+.qshan-product-bottom {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: .45rem;
+  padding-top: .55rem;
+  margin-top: auto;
+}
+
+.qshan-product-price {
+  display: flex;
+  flex-direction: column;
+  font-variant-numeric: tabular-nums;
+}
+
+.qshan-product-price b {
+  font-size: 1.35rem;
+  letter-spacing: -.04em;
+  line-height: 1.2;
+  margin-right: .25rem;
+}
+
+.qshan-product-price span span {
+  font-size: .7rem;
+  font-weight: 500;
+  color: var(--ui-text-muted);
+}
+
+.qshan-product-buy {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  flex-shrink: 0;
+  border-radius: .375rem;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+  cursor: pointer;
+  transition: background 160ms ease, color 160ms ease;
+}
+
+.qshan-product-buy:not(:disabled):hover {
+  background: var(--ui-accent);
+  color: var(--ui-text-on-accent);
+}
+
+.qshan-product-buy:disabled {
+  background: var(--ui-bg-soft);
+  color: var(--ui-text-muted);
+  cursor: not-allowed;
+}
+
+.qshan-journal {
+  margin-top: 3.75rem;
+}
+
+.qshan-journal header,
+.qshan-journal-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.qshan-journal header {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding-bottom: .9rem;
+  border-bottom: 1px solid var(--ui-border-strong);
+}
+
+.qshan-journal header div {
+  display: flex;
+  gap: 1rem;
+}
+
+.qshan-journal-row {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr) auto;
+  border-bottom: 1px solid var(--ui-border);
+  padding-block: .9rem;
+}
+
+.qshan-journal-row time {
+  color: var(--ui-text-muted);
+  font-size: .82rem;
+}
+
+.qshan-journal-row h3 {
+  font-weight: 600;
+}
+
+.qshan-footer {
+  background: color-mix(in srgb, var(--ui-bg-soft) 88%, transparent);
+  border-top-color: var(--ui-border-strong);
+}
+
+.qshan-store .theme-page-shell,
+.qshan-store .theme-panel,
+.qshan-store .theme-float {
+  --ui-shadow-card: 0 8px 20px -18px #000b;
+}
+
+.qshan-store :is(button, a):focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 700px) {
+  .qshan-width {
+    width: calc(100% - 1.75rem);
+  }
+
+  .qshan-bar-inner {
+    min-height: 3.6rem;
+  }
+
+  .qshan-city-backdrop {
+    width: min(128vw, 106svh);
+  }
+
+  .qshan-store::before {
+    background: linear-gradient(180deg, #080f2290 40%, #080f2238);
+  }
+
+  .qshan-home {
+    padding-top: 5rem;
+  }
+
+  .qshan-hero {
+    min-height: clamp(19rem, 83vw, 28rem);
+    align-items: end;
+  }
+
+  .qshan-hero::after {
+    background: linear-gradient(0deg, #0c1932fa 5%, #0c193293 39%, #0c193200 68%);
+  }
+
+  .qshan-hero-copy {
+    position: relative;
+    width: 100%;
+    padding: 1.15rem;
+    gap: .55rem;
+  }
+
+  .qshan-hero-media {
+    inset: 0;
+  }
+
+  .qshan-hero-image {
+    object-position: 58% 42%;
+  }
+
+  .qshan-hero-action {
+    margin-top: .3rem;
+  }
+
+  .qshan-hero + .qshan-catalog-section {
+    margin-top: 2rem;
+  }
+
+  .qshan-products-page {
+    padding-top: 5rem;
+  }
+
+  .qshan-categories {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-inline: .2rem;
+    margin-inline: -.2rem;
+    scrollbar-width: thin;
+  }
+
+  .qshan-categories button {
+    white-space: nowrap;
+  }
+
+  .qshan-product-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .5rem;
+  }
+
+  .qshan-product-card {
+    padding: .65rem;
+  }
+
+  .qshan-journal-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .qshan-journal-row time {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 560px) {
+  .qshan-catalog-header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .qshan-search {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qshan-store *,
+  .qshan-store *::before,
+  .qshan-store *::after {
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+.qshan-product-stage {
+  display: grid;
+  place-items: center;
+  min-height: 11rem;
+  padding: clamp(1rem, 3vw, 2.75rem);
+  aspect-ratio: 5 / 3;
+  border: 1px solid var(--ui-border);
+  border-radius: .75rem;
+  background: var(--ui-bg-soft);
+  color: var(--ui-accent);
+}
+
+.qshan-product-stage img {
+  width: 100%;
+  max-height: 22rem;
+  object-fit: contain;
+}
+
+.qshan-product-stage > svg {
+  width: clamp(3rem, 10vw, 7rem);
+  height: auto;
+  stroke-width: 1;
+}
+
+.qshan-commerce-panel {
+  border-radius: .75rem;
+}
+
+
+.qshan-detail-overview {
+  min-width: 0;
+  padding: clamp(.5rem, 3vw, 2.25rem) 0;
+  border-top: 1px solid var(--ui-border-strong);
+  overflow-wrap: anywhere;
+}
+
+.qshan-detail-overview h1 {
+  margin-top: .45rem;
+  max-width: 20em;
+  font-size: clamp(1.65rem, 3.5vw, 3.15rem);
+  font-weight: 700;
+  letter-spacing: -.04em;
+  line-height: 1.17;
+}
+
+.qshan-detail-category {
+  color: var(--ui-accent);
+  font-size: .85rem;
+  font-weight: 600;
+}
+
+.qshan-detail-description {
+  margin-top: 1.15rem;
+  max-width: 60ch;
+  color: var(--ui-text-secondary);
+  line-height: 1.75;
+}

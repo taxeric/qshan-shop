@@ -44,10 +44,10 @@ export const useFooterConfig = (options: UseFooterConfigOptions = {}) => {
 
   const brandSiteName = computed(() => {
     const siteName = config.value?.brand?.site_name
-    return typeof siteName === 'string' && siteName.trim() ? siteName.trim() : 'Dujiao-Next'
+    return typeof siteName === 'string' && siteName.trim() ? siteName.trim() : 'qshan-shop'
   })
 
-  const brandInitial = computed(() => Array.from(brandSiteName.value)[0]?.toUpperCase() || 'D')
+  const brandInitial = computed(() => Array.from(brandSiteName.value)[0]?.toUpperCase() || 'Q')
 
   const brandLogo = computed(() => {
     const raw = String(config.value?.brand?.site_logo || '').trim()

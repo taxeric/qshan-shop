@@ -1,6 +1,6 @@
 <template>
   <div class="min-h-screen bg-background text-foreground pt-24 pb-16">
-    <div class="container mx-auto px-4">
+    <div class="qshan-width">
       <div class="mb-6 flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
         <div>
           <h1 class="flex flex-wrap items-center gap-3 text-[28px] font-bold tracking-tight">
@@ -14,7 +14,7 @@
 
       <!-- Loading Skeleton -->
       <div v-if="loading" class="space-y-6">
-        <div class="theme-float rounded-[22px] bg-card p-5 md:p-6 space-y-4">
+        <div class="qshan-commerce-panel border bg-card p-5 md:p-6 space-y-4">
           <div class="flex items-center justify-between gap-4">
             <div class="space-y-2">
               <div class="h-5 w-40 rounded theme-skeleton"></div>
@@ -37,7 +37,7 @@
       </div>
 
       <div v-else-if="showGuestAuthForm"
-        class="theme-float rounded-[22px] bg-card p-5 md:p-6">
+        class="qshan-commerce-panel border bg-card p-5 md:p-6">
         <h2 class="mb-2 text-[17px] font-bold">{{ t('payment.guestAuthTitle') }}</h2>
         <p class="text-xs text-muted-foreground mb-4">{{ t('payment.guestAuthHint') }}</p>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -65,7 +65,7 @@
       />
 
       <div v-else-if="showResultView" class="space-y-6">
-        <div class="theme-float rounded-[22px] bg-card p-5 md:p-6">
+        <div class="qshan-commerce-panel border bg-card p-5 md:p-6">
           <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div>
               <h2 class="text-xl font-bold text-foreground">{{ paymentResultTitle }}</h2>
@@ -173,7 +173,7 @@
       </div>
 
       <div v-else-if="orderExpired || orderCanceled" class="space-y-6">
-        <div class="theme-float rounded-[22px] bg-card p-5 md:p-6">
+        <div class="qshan-commerce-panel border bg-card p-5 md:p-6">
           <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div>
               <h2 class="text-xl font-bold text-foreground">
@@ -208,7 +208,7 @@
 
       <div v-else class="grid grid-cols-1 lg:grid-cols-3 gap-5 lg:gap-6">
         <div class="lg:col-span-2 space-y-5">
-          <div class="theme-float rounded-[22px] bg-card p-5 md:p-6">
+          <div class="qshan-commerce-panel border bg-card p-5 md:p-6">
             <h2 class="mb-4 text-[17px] font-bold">{{ t('payment.orderInfo') }}</h2>
             <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
               <div>
@@ -288,7 +288,7 @@
           </div>
 
           <div v-if="orderItems.length"
-            class="theme-float rounded-[22px] bg-card p-5 md:p-6">
+            class="qshan-commerce-panel border bg-card p-5 md:p-6">
             <h2 class="mb-4 text-[17px] font-bold">{{ t('payment.itemsTitle') }}</h2>
             <div class="space-y-3 text-sm text-muted-foreground">
               <div v-for="(item, idx) in orderItems" :key="idx"
@@ -310,7 +310,7 @@
             </div>
           </div>
 
-          <div class="theme-float rounded-[22px] bg-card p-5 md:p-6">
+          <div class="qshan-commerce-panel border bg-card p-5 md:p-6">
             <h2 class="mb-4 text-[17px] font-bold">{{ t('payment.channelTitle') }}</h2>
             <div v-if="!configReady" class="text-sm text-muted-foreground">
               {{ t('common.loading') }}
@@ -374,7 +374,7 @@
           </div>
 
           <div v-if="paymentResult"
-            class="theme-float rounded-[22px] bg-card p-5 md:p-6">
+            class="qshan-commerce-panel border bg-card p-5 md:p-6">
             <h2 class="mb-4 text-[17px] font-bold">{{ t('payment.infoTitle') }}</h2>
             <div class="text-sm text-muted-foreground space-y-2">
               <div>{{ t('payment.methodLabel') }}：{{ resultChannelName }}</div>
@@ -439,7 +439,7 @@
           </div>
         </div>
 
-        <div class="theme-float h-fit rounded-[22px] bg-card p-5 md:rounded-[28px] md:p-6 lg:sticky lg:top-24">
+        <div class="theme-float h-fit rounded-[22px] bg-card p-5 md:rounded-xl md:p-6 lg:sticky lg:top-24">
           <h2 class="mb-4 text-[17px] font-bold">{{ t('payment.actionTitle') }}</h2>
           <div v-if="showCountdown" class="text-xs text-muted-foreground mb-3">
             {{ t('payment.countdownLabel') }}：<span class="tabular-nums">{{ countdownText }}</span>

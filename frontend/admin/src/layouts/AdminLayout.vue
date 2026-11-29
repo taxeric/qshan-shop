@@ -47,6 +47,7 @@ import {
   BadgeDollarSign,
   Bell,
   ImageIcon,
+  Mountain,
 } from 'lucide-vue-next'
 import { Menu } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
@@ -759,15 +760,16 @@ onBeforeUnmount(() => {
     <div class="flex min-h-screen">
       <!-- Desktop sidebar -->
       <aside
-        class="hidden md:flex border-r border-border bg-card flex-col sticky top-0 h-screen overflow-y-auto transition-all duration-300"
+        class="qshan-admin-sidebar hidden md:flex border-r border-border flex-col sticky top-0 h-dvh overflow-y-auto transition-all duration-200"
         :class="sidebarCollapsed ? 'w-16' : 'w-64'"
       >
-        <div class="py-6" :class="sidebarCollapsed ? 'px-2' : 'px-6'">
-          <div v-if="!sidebarCollapsed" class="text-xl font-semibold tracking-tight">
-            {{ t('admin.brand') }}
+        <div class="qshan-admin-brand" :class="{ 'qshan-admin-brand-small': sidebarCollapsed }">
+          <div class="qshan-admin-mark" aria-hidden="true"><Mountain class="size-5" /></div>
+          <div v-if="!sidebarCollapsed" class="min-w-0">
+            <div class="truncate text-lg font-semibold tracking-tight">{{ t('admin.brand') }}</div>
+            <div class="text-xs text-muted-foreground">{{ t('admin.layout.controlRoom') }}</div>
           </div>
-          <div v-if="!sidebarCollapsed" class="text-xs text-muted-foreground mt-1">{{ t('admin.layout.controlRoom') }}</div>
-          <div v-if="sidebarCollapsed" class="text-lg font-semibold tracking-tight text-center">D&J</div>
+          <span v-else class="sr-only">{{ t('admin.brand') }}</span>
         </div>
         <div v-if="!sidebarCollapsed" class="px-3 pb-2">
           <Input
@@ -852,7 +854,7 @@ onBeforeUnmount(() => {
         <!-- Collapse toggle button -->
         <div class="border-t border-border">
           <div v-if="!sidebarCollapsed" class="px-6 py-3 text-[11px] text-muted-foreground space-y-1">
-            <p>© {{ new Date().getFullYear() }} Dujiao-Next <span v-if="appVersion" class="text-muted-foreground/70">{{ appVersion }}</span></p>
+            <p>© {{ new Date().getFullYear() }} {{ t('admin.brand') }} <span v-if="appVersion" class="text-muted-foreground/70">{{ appVersion }}</span></p>
             <a
               href="https://github.com/dujiao-next"
               target="_blank"
@@ -879,13 +881,14 @@ onBeforeUnmount(() => {
 
       <!-- Mobile sidebar (Sheet) -->
       <Sheet v-model:open="mobileNavOpen">
-        <SheetContent side="left" class="w-72 p-0 flex flex-col">
+        <SheetContent side="left" class="qshan-admin-sidebar w-72 p-0 flex flex-col">
           <SheetTitle class="sr-only">{{ t('admin.layout.navigation') }}</SheetTitle>
-          <div class="px-6 py-6">
-            <div class="text-xl font-semibold tracking-tight">
-              {{ t('admin.brand') }}
+          <div class="qshan-admin-brand">
+            <div class="qshan-admin-mark" aria-hidden="true"><Mountain class="size-5" /></div>
+            <div>
+              <div class="text-lg font-semibold tracking-tight">{{ t('admin.brand') }}</div>
+              <div class="text-xs text-muted-foreground">{{ t('admin.layout.controlRoom') }}</div>
             </div>
-            <div class="text-xs text-muted-foreground mt-1">{{ t('admin.layout.controlRoom') }}</div>
           </div>
           <div class="px-3 pb-2">
             <Input
@@ -941,13 +944,13 @@ onBeforeUnmount(() => {
             </div>
           </nav>
           <div class="px-6 py-4 border-t border-border text-[11px] text-muted-foreground space-y-1">
-            <p>© {{ new Date().getFullYear() }} Dujiao-Next <span v-if="appVersion" class="text-muted-foreground/70">{{ appVersion }}</span></p>
+            <p>© {{ new Date().getFullYear() }} {{ t('admin.brand') }} <span v-if="appVersion" class="text-muted-foreground/70">{{ appVersion }}</span></p>
           </div>
         </SheetContent>
       </Sheet>
 
       <div class="flex-1 flex flex-col min-w-0">
-        <header class="flex items-center justify-between border-b border-border bg-background px-4 md:px-8 py-3 md:py-4 gap-2">
+        <header class="qshan-admin-header flex items-center justify-between border-b border-border bg-card px-4 md:px-8 py-3 md:py-4 gap-2">
           <div class="flex items-center gap-3">
             <Button size="icon-sm" variant="ghost" class="md:hidden" @click="mobileNavOpen = true">
               <Menu class="h-5 w-5" />

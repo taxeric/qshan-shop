@@ -5,25 +5,25 @@
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 240 10% 3.9%;
-    --card: 0 0% 100%;
-    --card-foreground: 240 10% 3.9%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 240 10% 3.9%;
-    --primary: 240 5.9% 10%;
-    --primary-foreground: 0 0% 98%;
-    --secondary: 240 4.8% 95.9%;
-    --secondary-foreground: 240 5.9% 10%;
-    --muted: 240 4.8% 95.9%;
-    --muted-foreground: 240 3.8% 46.1%;
-    --accent: 240 4.8% 95.9%;
-    --accent-foreground: 240 5.9% 10%;
+    --background: 216 55.6% 96.5%;
+    --foreground: 219 48.3% 17.5%;
+    --card: 240 100.0% 99.6%;
+    --card-foreground: 219 48.3% 17.5%;
+    --popover: 0 0.0% 100.0%;
+    --popover-foreground: 219 48.3% 17.5%;
+    --primary: 216 58.0% 31.8%;
+    --primary-foreground: 0 0.0% 100.0%;
+    --secondary: 215 57.6% 93.5%;
+    --secondary-foreground: 217 53.6% 24.5%;
+    --muted: 217 41.9% 93.9%;
+    --muted-foreground: 214 22.5% 41.0%;
+    --accent: 213 70.7% 92.0%;
+    --accent-foreground: 215 63.6% 21.6%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
-    --border: 240 5.9% 90%;
-    --input: 240 5.9% 90%;
-    --ring: 240 5.9% 10%;
+    --border: 216 35.2% 86.1%;
+    --input: 217 30.7% 80.2%;
+    --ring: 216 58.0% 31.8%;
     --radius: 0.5rem;
     --chart-1: 176 72% 34%;
     --chart-2: 32 94% 52%;
@@ -32,25 +32,25 @@
     --chart-5: 195 65% 42%;
   }
   .dark {
-    --background: 240 10% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 240 10% 3.9%;
-    --card-foreground: 0 0% 98%;
-    --popover: 240 10% 3.9%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 0 0% 98%;
-    --primary-foreground: 240 5.9% 10%;
-    --secondary: 240 3.7% 15.9%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 240 3.7% 15.9%;
-    --muted-foreground: 240 5% 64.9%;
-    --accent: 240 3.7% 15.9%;
-    --accent-foreground: 0 0% 98%;
+    --background: 224 61.9% 8.2%;
+    --foreground: 217 100.0% 96.5%;
+    --card: 221 53.6% 13.5%;
+    --card-foreground: 217 100.0% 96.5%;
+    --popover: 220 54.2% 16.3%;
+    --popover-foreground: 217 100.0% 96.5%;
+    --primary: 208 100.0% 82.9%;
+    --primary-foreground: 217 63.3% 9.6%;
+    --secondary: 217 50.0% 21.2%;
+    --secondary-foreground: 219 100.0% 94.5%;
+    --muted: 217 46.8% 18.4%;
+    --muted-foreground: 217 34.8% 74.1%;
+    --accent: 217 47.4% 26.9%;
+    --accent-foreground: 219 100.0% 94.5%;
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 0 0% 98%;
-    --border: 240 3.7% 15.9%;
-    --input: 240 3.7% 15.9%;
-    --ring: 240 4.9% 83.9%;
+    --border: 218 39.2% 31.0%;
+    --input: 217 33.3% 39.4%;
+    --ring: 208 100.0% 82.9%;
     --chart-1: 176 72% 40%;
     --chart-2: 32 94% 52%;
     --chart-3: 195 65% 42%;
@@ -98,5 +98,83 @@
   body {
     @apply bg-background text-foreground antialiased;
     font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
+  }
+}
+
+.qshan-admin-sidebar {
+  background: hsl(var(--secondary));
+}
+
+.qshan-admin-brand {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  min-height: 5.15rem;
+  padding: 1rem;
+}
+
+.qshan-admin-brand-small {
+  justify-content: center;
+  padding-inline: .4rem;
+}
+
+.qshan-admin-mark {
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  flex-shrink: 0;
+  border-radius: var(--radius);
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+}
+
+.qshan-admin-sidebar nav a.bg-secondary {
+  background: hsl(var(--card));
+  box-shadow: inset 2px 0 hsl(var(--primary));
+}
+
+.qshan-admin-sidebar nav a:not(.bg-secondary):hover {
+  background: hsl(var(--accent));
+}
+
+.qshan-admin-header {
+  border-top: 3px solid hsl(var(--primary));
+}
+
+.qshan-admin-login {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 1.5rem;
+  border-top: 3px solid hsl(var(--primary));
+}
+
+.qshan-admin-login-layout {
+  display: grid;
+  grid-template-columns: minmax(0, .85fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(2rem, 8vw, 6rem);
+  width: min(100%, 48rem);
+}
+
+.qshan-admin-login-name {
+  margin-top: .85rem;
+  font-size: clamp(2rem, 5vw, 3.6rem);
+  font-weight: 700;
+  letter-spacing: -.055em;
+  line-height: 1.1;
+  color: hsl(var(--primary));
+}
+
+.qshan-admin-login-brand > :last-child {
+  margin-top: .5rem;
+}
+
+@media (max-width: 640px) {
+  .qshan-admin-login-layout {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 26rem;
+    gap: 1.75rem;
   }
 }

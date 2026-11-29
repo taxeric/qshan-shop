@@ -1,26 +1,27 @@
 <template>
   <nav
-    class="fixed top-0 left-0 right-0 z-50 bg-card/80 border-b backdrop-blur-md transition-all"
-    :class="scrolled ? 'py-2 shadow-lg' : 'py-4'"
-    :style="{ transitionDuration: 'var(--ui-duration-normal)' }">
-    <div class="container mx-auto px-4 flex items-center justify-between gap-4">
+    class="qshan-bar fixed inset-x-0 top-0 z-50 border-b bg-card"
+    :aria-label="t('nav.home')"
+  >
+    <div class="qshan-width qshan-bar-inner">
       <!-- Logo -->
-      <router-link to="/" class="theme-wordmark group relative gap-3" :title="brandSiteName">
+      <router-link to="/" class="qshan-wordmark" :title="brandSiteName">
         <img
           v-if="brandLogo"
           :src="brandLogo"
           :alt="brandSiteName"
           class="h-8 max-w-[180px] shrink-0 object-contain"
         />
-        <span class="theme-wordmark-text">{{ brandSiteName }}</span>
+        <span v-else class="qshan-mark" aria-hidden="true"><span class="qshan-peak" /></span>
+        <span class="truncate">{{ brandSiteName }}</span>
       </router-link>
 
       <!-- Desktop Menu -->
-      <div class="hidden lg:flex items-center space-x-1 min-w-0 overflow-x-auto scrollbar-hide">
+      <div class="qshan-bar-links hidden lg:flex min-w-0 overflow-x-auto scrollbar-hide">
         <template v-for="item in menuItems" :key="item.key">
           <Button v-if="item.type === 'route'" as-child variant="ghost" size="sm"
             class="gap-1.5 text-muted-foreground whitespace-nowrap shrink-0">
-            <router-link :to="item.path" active-class="!bg-secondary !text-foreground">
+            <router-link :to="item.path" active-class="qshan-nav-active">
               <component :is="item.icon" class="w-4 h-4 shrink-0 opacity-70" />
               <span>{{ item.label }}</span>
             </router-link>
@@ -36,7 +37,7 @@
       </div>
 
       <!-- Right Side Actions -->
-      <div class="flex items-center shrink-0 space-x-2 lg:space-x-4">
+      <div class="flex items-center shrink-0 gap-1 md:gap-2">
         <!-- Cart (desktop only, mobile has bottom nav) -->
         <Button as-child variant="ghost" size="sm" class="hidden lg:flex relative gap-2 text-muted-foreground">
           <router-link to="/cart">
@@ -77,10 +78,16 @@
           <LogOut class="w-4 h-4 shrink-0 opacity-70" />
           {{ t('navbar.logout') }}
         </Button>
-        <!-- Theme Switcher -->
-        <Button variant="ghost" size="icon" class="text-muted-foreground" @click="toggleTheme">
-          <Sun v-if="theme === 'dark'" class="w-4 h-4" />
-          <Moon v-else class="w-4 h-4" />
+        <Button
+          v-if="reducedMotion !== 'reduce'"
+          variant="ghost"
+          size="icon"
+          class="qshan-snow-toggle text-muted-foreground"
+          :aria-label="snowEnabled ? t('qshan.actions.pauseSnow') : t('qshan.actions.resumeSnow')"
+          :title="snowEnabled ? t('qshan.actions.pauseSnow') : t('qshan.actions.resumeSnow')"
+          @click="$emit('toggleSnow')"
+        >
+          <Snowflake class="size-4" aria-hidden="true" />
         </Button>
 
         <!-- Language Switcher (Desktop) -->
@@ -106,7 +113,7 @@
 
         <!-- Mobile Menu Button (more menu, not main nav) -->
         <Button variant="ghost" size="icon" class="lg:hidden text-muted-foreground [&_svg]:size-5"
-          @click="toggleMobileMenu">
+          :aria-label="t('qshan.actions.openMenu')" :aria-expanded="showMobileMenu" @click="toggleMobileMenu">
           <EllipsisVertical />
         </Button>
       </div>
@@ -151,7 +158,7 @@
           <template v-for="item in mobileDrawerItems" :key="item.key">
             <Button v-if="item.type === 'route'" as-child variant="ghost"
               class="w-full justify-start gap-3 h-auto py-3 rounded-xl text-sm text-muted-foreground [&_svg]:size-5">
-              <router-link :to="item.path" @click="showMobileMenu = false" active-class="!bg-secondary !text-foreground">
+              <router-link :to="item.path" @click="showMobileMenu = false" active-class="qshan-nav-active">
                 <component :is="item.icon" class="shrink-0 opacity-60" />
                 {{ item.label }}
               </router-link>
@@ -168,7 +175,7 @@
           <!-- Guest orders (not in bottom nav) -->
           <Button v-if="!userAuthStore.isAuthenticated" as-child variant="ghost"
             class="w-full justify-start gap-3 h-auto py-3 rounded-xl text-sm text-muted-foreground [&_svg]:size-5">
-            <router-link to="/guest/orders" @click="showMobileMenu = false" active-class="!bg-secondary !text-foreground">
+            <router-link to="/guest/orders" @click="showMobileMenu = false" active-class="qshan-nav-active">
               <ClipboardList class="shrink-0 opacity-60" />
               {{ t('navbar.guestOrders') }}
             </router-link>
@@ -204,16 +211,16 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '../stores/app'
 import { useCartStore } from '../stores/cart'
 import { useUserAuthStore } from '../stores/userAuth'
-import { useTheme } from '../utils/theme'
+import { usePreferredReducedMotion } from '@vueuse/core'
 import { getImageUrl } from '../utils/image'
 import { useNavConfig } from '../composables/useNavConfig'
 import {
-  Sun, Moon, ShoppingCart, ClipboardList, LogIn, User, LogOut, Languages,
+  Snowflake, ShoppingCart, ClipboardList, LogIn, User, LogOut, Languages,
   EllipsisVertical, X,
 } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
@@ -223,12 +230,13 @@ const { t } = useI18n()
 const appStore = useAppStore()
 const cartStore = useCartStore()
 const userAuthStore = useUserAuthStore()
-const { theme, toggleTheme } = useTheme()
+const reducedMotion = usePreferredReducedMotion()
+defineProps<{ snowEnabled: boolean }>()
+defineEmits<{ toggleSnow: [] }>()
 const { primaryNavItems, secondaryNavItems } = useNavConfig()
 
 const showMobileMenu = ref(false)
 const langOpen = ref(false)
-const scrolled = ref(false)
 const cartBounce = ref(false)
 
 const menuItems = primaryNavItems
@@ -252,7 +260,7 @@ const cartCount = computed(() => cartStore.totalItems)
 
 const brandSiteName = computed(() => {
   const text = String(appStore.config?.brand?.site_name || '').trim()
-  return text !== '' ? text : 'Dujiao-Next'
+  return text || 'qshan-shop'
 })
 
 const brandLogo = computed(() => {
@@ -269,10 +277,6 @@ const changeLanguage = (langCode: string) => {
   langOpen.value = false
 }
 
-const handleScroll = () => {
-  scrolled.value = window.scrollY > 20
-}
-
 // Cart badge bounce animation on count change
 watch(cartCount, (newVal, oldVal) => {
   if (newVal > oldVal) {
@@ -281,13 +285,6 @@ watch(cartCount, (newVal, oldVal) => {
   }
 })
 
-onMounted(() => {
-  window.addEventListener('scroll', handleScroll, { passive: true })
-})
-
-onUnmounted(() => {
-  window.removeEventListener('scroll', handleScroll)
-})
 </script>
 
 <style scoped>

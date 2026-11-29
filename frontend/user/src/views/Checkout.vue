@@ -1,6 +1,6 @@
 <template>
   <div class="min-h-screen bg-background pb-16 pt-24 text-foreground">
-    <div class="container mx-auto px-4">
+    <div class="qshan-width">
       <div class="mb-6 flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
         <div>
           <h1 class="text-[28px] font-bold tracking-tight">{{ t('checkout.title') }}</h1>
@@ -132,7 +132,7 @@
           </section>
         </div>
 
-        <aside class="theme-float h-fit rounded-[22px] bg-card p-5 md:rounded-[28px] md:p-6 lg:sticky lg:top-24 lg:col-span-5">
+        <aside class="theme-float h-fit rounded-[22px] bg-card p-5 md:rounded-xl md:p-6 lg:sticky lg:top-24 lg:col-span-5">
           <h2 :class="panelTitle">{{ t('checkout.submitTitle') }}</h2>
 
           <!-- 没有金额的优惠行不占位 -->
@@ -274,7 +274,7 @@ import { useCheckout } from '../composables/useCheckout'
 
 const { t } = useI18n()
 
-const panel = 'theme-float rounded-[22px] bg-card p-5 md:p-6'
+const panel = 'qshan-commerce-panel border bg-card p-5 md:p-6'
 const panelTitle = 'text-[17px] font-bold'
 
 const {
