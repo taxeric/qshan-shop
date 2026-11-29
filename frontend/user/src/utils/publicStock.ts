@@ -5,6 +5,9 @@ const STOCK_STATUS_IN_STOCK = 'in_stock'
 const STOCK_STATUS_LOW_STOCK = 'low_stock'
 const STOCK_STATUS_OUT_OF_STOCK = 'out_of_stock'
 
+export const isProductSoldOut = (product?: { is_sold_out?: boolean; stock_status?: string } | null) =>
+  Boolean(product?.is_sold_out || product?.stock_status === STOCK_STATUS_OUT_OF_STOCK)
+
 export type PublicStockDisplay =
   | { kind: 'unlimited' }
   | { kind: 'out' }

@@ -38,6 +38,7 @@
       <ProductCatalog
         :heading="heroBanner ? 'h2' : 'h1'"
         :layout="isListMode ? 'list' : 'grid'"
+        :category-preview-limit="3"
         @category-name="seoCategoryName = $event"
       />
     </section>

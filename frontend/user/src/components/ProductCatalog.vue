@@ -175,6 +175,7 @@ const props = withDefaults(defineProps<{
   /** grid：卡片网格；list：紧凑的横条，一屏能看更多商品 */
   layout?: 'grid' | 'list'
   heading?: 'h1' | 'h2'
+  categoryPreviewLimit?: number
 }>(), {
   homeRouteName: 'home',
   layout: 'grid',
@@ -207,6 +208,7 @@ const {
   cleanup,
 } = useProductList({
   pageSize: 24,
+  categoryPreviewLimit: props.categoryPreviewLimit,
   homeRouteName: props.homeRouteName,
   // 首页商品区上面还有横幅，翻页后回到商品区顶部（留出固定导航栏的高度），而不是整页顶部
   getScrollTop: () => Math.max(0, (rootRef.value?.getBoundingClientRect().top ?? 0) + window.scrollY - 96),

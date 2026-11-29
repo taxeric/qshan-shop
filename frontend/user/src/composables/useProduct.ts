@@ -2,6 +2,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '../stores/app'
 import { amountToCents, centsToAmount } from '../utils/money'
+import { isProductSoldOut } from '../utils/publicStock'
 import { resolveCardDisplayPrice, resolveMemberPriceAmount } from '../utils/productPricing'
 import { useUserAuthStore } from '../stores/userAuth'
 import { useUserProfileStore } from '../stores/userProfile'
@@ -85,8 +86,6 @@ export function useProductLabels() {
     }
     return t('products.stockStatus.inStock')
   }
-
-  const isSoldOut = (product: any) => Boolean(product?.is_sold_out || product?.stock_status === 'out_of_stock')
 
   const parsePriceAmount = (amount: any) => amountToCents(amount)
 
@@ -205,7 +204,7 @@ export function useProductLabels() {
     getFulfillmentTypeLabel,
     getStockBadgeVariant,
     getStockStatusLabel,
-    isSoldOut,
+    isSoldOut: isProductSoldOut,
     hasPromotionPrice,
     getPromotionPriceAmount,
     getPromotionSaveAmount,

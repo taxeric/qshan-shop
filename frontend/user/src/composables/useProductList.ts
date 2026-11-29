@@ -3,10 +3,12 @@ import { useRouter, useRoute } from 'vue-router'
 import { productAPI, categoryAPI } from '../api'
 import { buildCategoryGroups, createCategoryMap, normalizeCategoryParentId, type PublicCategory } from '../utils/category'
 import { debounceAsync } from '../utils/debounce'
+import { loadCategoryPreview } from '../utils/categoryPreview'
 import { resetListScrollSignal, resolveListScrollSignal } from '../utils/listScrollSignal'
 
 export interface UseProductListOptions {
   pageSize?: number
+  categoryPreviewLimit?: number
   homeRouteName?: string
   /** 翻页后滚动到的纵向位置，默认回到页面顶部 */
   getScrollTop?: () => number
@@ -16,6 +18,7 @@ export interface UseProductListOptions {
 export function useProductList(options: UseProductListOptions = {}) {
   const {
     pageSize: defaultPageSize = 20,
+    categoryPreviewLimit,
     homeRouteName = 'home',
     getScrollTop = () => 0,
     categoryRouteName = 'category-products',
@@ -39,6 +42,8 @@ export function useProductList(options: UseProductListOptions = {}) {
   const categoryMap = computed(() => createCategoryMap(categories.value))
 
   let initializing = true
+  let requestVersion = 0
+  let disposed = false
   // 记录最近一次真正用于请求的页码/关键词，URL 监听据此判断是否需要重新加载。
   // 不能用 currentPage / searchQuery 比对：它们可能已被 changePage、清空搜索等提前改写过。
   let appliedPage = 1
@@ -123,7 +128,35 @@ export function useProductList(options: UseProductListOptions = {}) {
     return true
   }
 
+  const loadHomepageProductPreviews = async (limit: number, isCurrent: () => boolean) => {
+    const categoryIds: (number | undefined)[] = categoryGroups.value.map(({ id }) => id)
+    if (!categoryIds.length) categoryIds.push(undefined)
+    const previews: any[] = []
+    const batchSize = 4
+
+    for (let start = 0; start < categoryIds.length && isCurrent(); start += batchSize) {
+      const batch = categoryIds.slice(start, start + batchSize)
+      const results = await Promise.allSettled(batch.map(categoryId => loadCategoryPreview(async page => {
+        const { data } = await productAPI.list({ category_id: categoryId, page, page_size: 12 })
+        return { products: data.data || [], totalPages: data.pagination?.total_page ?? 1 }
+      }, limit, isCurrent)))
+      if (!isCurrent()) return []
+      for (const result of results) {
+        if (result.status === 'fulfilled') {
+          previews.push(...result.value)
+        } else {
+          console.error('Failed to load category preview:', result.reason)
+        }
+      }
+    }
+
+    return previews
+  }
+
   const loadProducts = async () => {
+    if (disposed) return
+    const version = ++requestVersion
+    const isCurrent = () => version === requestVersion
     loading.value = true
     resetListScrollSignal()
     const page = currentPage.value
@@ -131,6 +164,15 @@ export function useProductList(options: UseProductListOptions = {}) {
     appliedPage = page
     appliedKeyword = keyword
     try {
+      if (categoryPreviewLimit && route.name === homeRouteName && page === 1 && !keyword && !selectedCategory.value) {
+        const previews = await loadHomepageProductPreviews(categoryPreviewLimit, isCurrent)
+        if (!isCurrent()) return
+        products.value = previews
+        totalPages.value = 1
+        total.value = previews.length
+        return
+      }
+
       const params: any = {
         page,
         page_size: pageSize.value,
@@ -142,6 +184,7 @@ export function useProductList(options: UseProductListOptions = {}) {
         params.search = keyword
       }
       const response = await productAPI.list(params)
+      if (!isCurrent()) return
       products.value = response.data.data || []
       if (response.data.pagination) {
         totalPages.value = response.data.pagination.total_page || 0
@@ -157,10 +200,12 @@ export function useProductList(options: UseProductListOptions = {}) {
         return
       }
     } catch (error) {
-      console.error('Failed to load products:', error)
+      if (isCurrent()) console.error('Failed to load products:', error)
     } finally {
-      loading.value = false
-      resolveListScrollSignal()
+      if (isCurrent()) {
+        loading.value = false
+        resolveListScrollSignal()
+      }
     }
   }
 
@@ -297,6 +342,7 @@ export function useProductList(options: UseProductListOptions = {}) {
 
   const initialize = async () => {
     await loadCategories()
+    if (disposed) return
     if (syncSelectedCategoryFromRoute()) {
       syncExpandedCategoryState()
     }
@@ -311,6 +357,8 @@ export function useProductList(options: UseProductListOptions = {}) {
   }
 
   const cleanup = () => {
+    disposed = true
+    requestVersion++
     debouncedLoadProducts.cancel()
   }
 
