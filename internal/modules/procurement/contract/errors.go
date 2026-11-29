@@ -9,5 +9,6 @@ var (
 	ErrOrderNotFound      = errors.New("order not found")
 	ErrConnectionNotFound = errors.New("site connection not found")
 	// ErrUpstreamCancelRefused 上游拒绝取消（订单已在上游付款），需到上游申请退款
-	ErrUpstreamCancelRefused = errors.New("upstream refused to cancel order")
+	ErrUpstreamCancelRefused           = errors.New("upstream refused to cancel order")
+	ErrUpstreamOrderLookupNotSupported = errors.New("upstream does not provide order lookup")
 )

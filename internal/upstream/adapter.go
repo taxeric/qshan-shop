@@ -25,7 +25,8 @@ var (
 	// ErrUpstreamProductOutOfStock indicates absence from an available-products catalog.
 	ErrUpstreamProductOutOfStock = errors.New("upstream product out of stock")
 	// ErrUpstreamCancelNotAllowed 上游拒绝取消订单（如订单已付款），重试也不会成功
-	ErrUpstreamCancelNotAllowed = errors.New("upstream order cannot be canceled")
+	ErrUpstreamCancelNotAllowed        = errors.New("upstream order cannot be canceled")
+	ErrUpstreamOrderLookupNotSupported = errors.New("upstream does not provide order lookup")
 )
 
 // PingResult 连接测试结果
@@ -199,9 +200,24 @@ func GetOrderDetail(ctx context.Context, adapter Adapter, id uint, code, currenc
 	return adapter.GetOrder(ctx, id)
 }
 
+// UsesAPIKeyOnly identifies protocols whose sole credential is stored as a secret.
+func UsesAPIKeyOnly(protocol string) bool {
+	switch protocol {
+	case constants.ConnectionProtocolCanboso, constants.ConnectionProtocolAltivoxAI, constants.ConnectionProtocolQwanHai:
+		return true
+	default:
+		return false
+	}
+}
+
 // UsesFullCatalog reports which upstreams expose one unpaginated catalog.
 func UsesFullCatalog(protocol string) bool {
-	return protocol == constants.ConnectionProtocolCanboso || protocol == constants.ConnectionProtocolAltivoxAI
+	switch protocol {
+	case constants.ConnectionProtocolCanboso, constants.ConnectionProtocolAltivoxAI, constants.ConnectionProtocolQwanHai:
+		return true
+	default:
+		return false
+	}
 }
 
 // NewAdapter 根据协议类型创建适配器
@@ -213,6 +229,8 @@ func NewAdapter(conn *siteconnectiondomain.Connection, uploadsDir string) (Adapt
 		return newCanbosoAdapter(conn, uploadsDir)
 	case constants.ConnectionProtocolAltivoxAI:
 		return newAltivoxAdapter(conn, uploadsDir)
+	case constants.ConnectionProtocolQwanHai:
+		return newQwanHaiAdapter(conn)
 	default:
 		return nil, fmt.Errorf("unsupported protocol: %s", conn.Protocol)
 	}

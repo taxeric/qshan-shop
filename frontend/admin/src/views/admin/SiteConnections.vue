@@ -48,9 +48,14 @@ const reapplyingId = ref<number | null>(null)
 const sourceBaseURLs: Record<string, string> = {
   canboso: 'https://canboso.com',
   altivoxai: 'https://api.altivoxai.com',
+  qwanhai: 'https://shop.qwanhailuna.io.vn',
 }
 const usesSourceKey = computed(() => Boolean(sourceBaseURLs[form.protocol]))
-const sourceKeyField = computed(() => form.protocol === 'altivoxai' ? 'sourceKey' : 'buyerKey')
+const sourceKeyField = computed(() => {
+  if (form.protocol === 'canboso') return 'buyerKey'
+  if (form.protocol === 'altivoxai') return 'sourceKey'
+  return 'apiKey'
+})
 watch(() => form.protocol, (protocol, previous) => {
   if (isEditing.value) return
   if (!form.base_url || form.base_url === sourceBaseURLs[previous]) {
@@ -519,6 +524,7 @@ onMounted(() => {
                   <SelectItem value="dujiao-next">dujiao-next</SelectItem>
                   <SelectItem value="canboso">Canboso</SelectItem>
                   <SelectItem value="altivoxai">AltivoxAI</SelectItem>
+                  <SelectItem value="qwanhai">QwanHai</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -545,11 +551,11 @@ onMounted(() => {
               <label class="mb-1.5 block text-xs font-medium text-muted-foreground">{{ t('siteConnections.form.callbackUrl') }}</label>
               <Input v-model="form.callback_url" :placeholder="t('siteConnections.form.callbackUrlPlaceholder')" />
             </div>
-            <div>
+            <div v-if="form.protocol !== 'qwanhai'">
               <label class="mb-1.5 block text-xs font-medium text-muted-foreground">{{ t('siteConnections.form.retryMax') }}</label>
               <Input v-model.number="form.retry_max" type="number" min="0" placeholder="3" />
             </div>
-            <div>
+            <div v-if="form.protocol !== 'qwanhai'">
               <label class="mb-1.5 block text-xs font-medium text-muted-foreground">{{ t('siteConnections.form.retryIntervals') }}</label>
               <Input v-model="form.retry_intervals" placeholder="30,60,120" />
             </div>

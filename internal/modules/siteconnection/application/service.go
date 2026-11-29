@@ -89,7 +89,7 @@ func (s *Service) Create(input CreateInput) (*siteconnectiondomain.Connection, e
 	baseURL := strings.TrimRight(strings.TrimSpace(input.BaseURL), "/")
 	apiKey, apiSecret := strings.TrimSpace(input.ApiKey), input.ApiSecret
 	switch protocol {
-	case constants.ConnectionProtocolCanboso, constants.ConnectionProtocolAltivoxAI:
+	case constants.ConnectionProtocolCanboso, constants.ConnectionProtocolAltivoxAI, constants.ConnectionProtocolQwanHai:
 		validBaseURL := upstream.ValidCanbosoBaseURL
 		if protocol == constants.ConnectionProtocolAltivoxAI {
 			validBaseURL = upstream.ValidAltivoxBaseURL
@@ -166,9 +166,8 @@ func (s *Service) Update(id uint, input UpdateInput) (*siteconnectiondomain.Conn
 	prevCategoryMarkups := conn.CategoryMarkups
 
 	protocol := strings.TrimSpace(input.Protocol)
-	usesSourceKey := conn.Protocol == constants.ConnectionProtocolCanboso || conn.Protocol == constants.ConnectionProtocolAltivoxAI
-	if protocol != "" && protocol != conn.Protocol && (usesSourceKey ||
-		protocol == constants.ConnectionProtocolCanboso || protocol == constants.ConnectionProtocolAltivoxAI) {
+	usesSourceKey := upstream.UsesAPIKeyOnly(conn.Protocol)
+	if protocol != "" && protocol != conn.Protocol && (usesSourceKey || upstream.UsesAPIKeyOnly(protocol)) {
 		return nil, siteconnectioncontract.ErrInvalid
 	}
 	if usesSourceKey {

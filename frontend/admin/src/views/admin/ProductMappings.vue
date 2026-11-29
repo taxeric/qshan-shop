@@ -675,7 +675,7 @@ const handleBatchImport = async () => {
   }
   const connectionId = Number(importConnectionId.value)
   const usesFullCatalog = connections.value.some((connection) =>
-    connection.id === connectionId && ['canboso', 'altivoxai'].includes(connection.protocol ?? ''),
+    connection.id === connectionId && ['canboso', 'altivoxai', 'qwanhai'].includes(connection.protocol ?? ''),
   )
   importing.value = true
   importProgress.value = { done: 0, total: ids.length, success: 0 }

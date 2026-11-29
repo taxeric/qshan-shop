@@ -658,3 +658,87 @@ func TestAltivoxPurchaseDoesNotReplayAndCanFulfillByOrderCode(t *testing.T) {
 		t.Fatalf("expected a single delivery from lookup, got deliveries=%d posts=%d lookups=%d", len(deliveries), posts.Load(), lookups.Load())
 	}
 }
+
+func TestQwanHaiRetainsDeliveryAndDoesNotReplayUncertainPurchase(t *testing.T) {
+	db := setupProcurementTestDB(t)
+	var requests atomic.Int32
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/api/v1/telehub/buy" || r.Header.Get("X-API-KEY") != "qwanhai-test-key" {
+			t.Error("unexpected QwanHai request")
+			http.NotFound(w, r)
+			return
+		}
+		switch requests.Add(1) {
+		case 1:
+			fmt.Fprint(w, `{"success":true,"data":{"order_id":109,"total_amount":8000,"accounts":["mock delivery"],
+				"items":[{"sku":"QH1-1","account":"mock delivery"}]}}`)
+		case 2:
+			w.WriteHeader(http.StatusServiceUnavailable)
+		default:
+			t.Error("QwanHai purchase was repeated")
+			w.WriteHeader(http.StatusConflict)
+		}
+	}))
+	t.Cleanup(server.Close)
+	previousTransport := http.DefaultTransport
+	http.DefaultTransport = server.Client().Transport
+	t.Cleanup(func() { http.DefaultTransport = previousTransport })
+	connections := newTestSiteConnectionService(db, "test-key", t.TempDir())
+	conn, err := connections.Create(siteconnectionapp.CreateInput{
+		Name: "QwanHai", BaseURL: server.URL, ApiKey: "qwanhai-test-key", Protocol: constants.ConnectionProtocolQwanHai,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if conn.ApiKey != "" || conn.ApiSecret == "" || conn.ApiSecret == "qwanhai-test-key" {
+		t.Fatal("QwanHai API key must be encrypted")
+	}
+	svc := newTestProcurementService(db, connections)
+	newPurchase := func(orderNo string) ProcurementOrder {
+		t.Helper()
+		order := createProcTestOrder(t, db, orderNo, constants.OrderStatusPaid, constants.FulfillmentTypeUpstream)
+		var mapping mappingdomain.Mapping
+		if err := db.Where("local_product_id = ?", order.Items[0].ProductID).FirstOrCreate(&mapping, mappingdomain.Mapping{
+			ConnectionID: conn.ID, LocalProductID: order.Items[0].ProductID,
+			UpstreamProductID: 7, ExternalProductID: "7", IsActive: true,
+		}).Error; err != nil {
+			t.Fatal(err)
+		}
+		if err := svc.CreateForOrder(order.ID); err != nil {
+			t.Fatal(err)
+		}
+		var purchase ProcurementOrder
+		if err := db.Where("local_order_id = ?", order.ID).First(&purchase).Error; err != nil {
+			t.Fatal(err)
+		}
+		return purchase
+	}
+	first := newPurchase("QWANHAI-DELIVERED")
+	if err := svc.SubmitToUpstream(first.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.First(&first, first.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if first.Status != constants.ProcurementStatusFulfilled || first.UpstreamOrderID != 109 || first.UpstreamOrderNo != "109" ||
+		first.UpstreamAmountExact != "8000" || first.UpstreamCurrency != "VND" || first.UpstreamPayload != "mock delivery | SKU: QH1-1" {
+		t.Fatalf("QwanHai purchase details were not persisted: %+v", first)
+	}
+
+	uncertain := newPurchase("QWANHAI-UNCERTAIN")
+	if err := svc.SubmitToUpstream(uncertain.ID); err == nil {
+		t.Fatal("expected uncertain purchase to require review")
+	}
+	if err := db.First(&uncertain, uncertain.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if uncertain.Status != constants.ProcurementStatusRejected || uncertain.PurchaseStartedAt == nil || uncertain.NextRetryAt != nil {
+		t.Fatalf("uncertain purchase claim was not retained: %+v", uncertain)
+	}
+	if err := svc.RetryManual(uncertain.ID); !errors.Is(err, procurementcontract.ErrStatusInvalid) {
+		t.Fatalf("uncertain purchase was retryable: %v", err)
+	}
+	if requests.Load() != 2 {
+		t.Fatalf("expected two independent purchases, got %d", requests.Load())
+	}
+}

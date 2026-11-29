@@ -90,6 +90,9 @@ func (s *session) GetOrderByCode(ctx context.Context, code, currency string) (*p
 
 func (s *session) getOrder(ctx context.Context, orderID uint, code, currency string) (*procurementcontract.UpstreamOrder, error) {
 	detail, err := upstream.GetOrderDetail(ctx, s.adapter, orderID, code, currency)
+	if errors.Is(err, upstream.ErrUpstreamOrderLookupNotSupported) {
+		return nil, procurementcontract.ErrUpstreamOrderLookupNotSupported
+	}
 	if err != nil {
 		return nil, err
 	}

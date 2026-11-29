@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -57,6 +58,9 @@ func (s *Service) PollUpstreamStatus(procurementOrderID uint) error {
 	defer cancel()
 
 	detail, err := procurementcontract.GetUpstreamOrder(ctx, connection, procOrder)
+	if errors.Is(err, procurementcontract.ErrUpstreamOrderLookupNotSupported) {
+		return nil
+	}
 	if err != nil {
 		logger.Warnw("procurement_poll_status_error",
 			"procurement_order_id", procOrder.ID,
@@ -206,6 +210,9 @@ func (s *Service) syncAcceptedOrder(ctx context.Context, procOrder *procurementd
 	reqCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	detail, err := procurementcontract.GetUpstreamOrder(reqCtx, connection, procOrder)
 	cancel()
+	if errors.Is(err, procurementcontract.ErrUpstreamOrderLookupNotSupported) {
+		return
+	}
 	if err != nil {
 		logger.Warnw("procurement_sync_accepted_poll_error",
 			"procurement_order_id", procOrder.ID,
