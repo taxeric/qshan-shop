@@ -41,29 +41,42 @@
   font-family: "Rubik", system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
 }
 
-.qshan-city-backdrop,
+.qshan-street-backdrop,
 .qshan-store::before {
   position: fixed;
   pointer-events: none;
 }
 
-.qshan-city-backdrop {
+.qshan-street-backdrop {
+  --qshan-street-width: clamp(107vw, 138vw, 234svh);
+  --qshan-road-crop: calc(var(--qshan-street-width) * .009);
+  --qshan-street-color-filter: sepia(.14) saturate(.76) contrast(.95) brightness(.83);
   z-index: -2;
-  right: 0;
-  bottom: 0;
-  width: min(78vw, 122svh, 84rem);
+  bottom: calc(-1 * var(--qshan-road-crop));
+  left: 47%;
+  width: var(--qshan-street-width);
   max-width: none;
   height: auto;
   image-rendering: pixelated;
-  mask-image: linear-gradient(90deg, transparent, #000 28%), linear-gradient(180deg, transparent, #000 22%);
-  mask-composite: intersect;
+  filter: var(--qshan-street-color-filter);
+  mask-image: linear-gradient(to bottom, transparent, #000 26%);
+  transform: translateX(-50%);
+}
+
+.qshan-store--product-detail .qshan-street-backdrop {
+  filter: var(--qshan-street-color-filter) blur(clamp(6px, .65vw, 12px));
+  opacity: .76;
+}
+
+.qshan-store--product-detail .winter-snow {
+  z-index: -1;
 }
 
 .qshan-store::before {
   z-index: -1;
   inset: 0;
   content: "";
-  background: linear-gradient(90deg, #080f22a8, #080f222b);
+  background: linear-gradient(to bottom, #080f22b3 18%, #080f2226 68%, transparent);
 }
 
 .qshan-store-main > .bg-background {
@@ -641,7 +654,12 @@
 }
 
 .qshan-footer {
-  background: color-mix(in srgb, var(--ui-bg-soft) 88%, transparent);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--ui-bg-soft) 48%, transparent) max(24%, 10rem),
+    color-mix(in srgb, var(--ui-bg-soft) 78%, transparent) max(51%, 15rem),
+    color-mix(in srgb, var(--ui-bg-soft) 58%, transparent)
+  );
   border-top-color: var(--ui-border-strong);
 }
 
@@ -656,6 +674,12 @@
   outline-offset: 2px;
 }
 
+@media (width < 64rem) {
+  .qshan-street-backdrop {
+    bottom: calc(3.5rem + 1px + env(safe-area-inset-bottom) - var(--qshan-road-crop));
+  }
+}
+
 @media (max-width: 700px) {
   .qshan-width {
     width: calc(100% - 1.75rem);
@@ -665,12 +689,8 @@
     min-height: 3.6rem;
   }
 
-  .qshan-city-backdrop {
-    width: min(128vw, 106svh);
-  }
-
-  .qshan-store::before {
-    background: linear-gradient(180deg, #080f2290 40%, #080f2238);
+  .qshan-street-backdrop {
+    --qshan-street-width: 156vw;
   }
 
   .qshan-home {

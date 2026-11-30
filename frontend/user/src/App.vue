@@ -1,5 +1,9 @@
 <template>
-  <div id="app" :class="{ 'qshan-store': activeTemplate === 'classic' && !isResellerConsole }" class="min-h-screen bg-background text-foreground flex flex-col">
+  <div
+    id="app"
+    :class="{ 'qshan-store': isClassicStore, 'qshan-store--product-detail': isClassicStore && route.name === 'product-detail' }"
+    class="min-h-screen bg-background text-foreground flex flex-col"
+  >
     <!-- 首次访问还不知道站点用哪套模板时先不渲染外壳，等配置返回（见 shellReady） -->
     <template v-if="shellReady">
       <!-- vault 模板：自带顶栏/页脚的外壳包裹页面（控制台仍走下方分支） -->
@@ -28,8 +32,8 @@
       <template v-else>
         <img
           v-if="!isResellerConsole"
-          :src="winterCityArtwork"
-          class="qshan-city-backdrop"
+          :src="winterStreetArtwork"
+          class="qshan-street-backdrop"
           alt=""
           aria-hidden="true"
           fetchpriority="high"
@@ -63,7 +67,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAppStore } from './stores/app'
 import { getActiveTemplate, hasTemplateHint, rememberTemplate } from './templates/registry'
 import Navbar from './components/Navbar.vue'
-import winterCityArtwork from './assets/qshan/winter-city.webp'
+import winterStreetArtwork from './assets/qshan/winter-street-wide.webp'
 import WinterSnow from './templates/classic/WinterSnow.vue'
 import Footer from './components/Footer.vue'
 import Loading from './components/Loading.vue'
@@ -89,6 +93,7 @@ const snowEnabled = ref(true)
 const isResellerConsole = computed(() => route.meta.resellerConsole === true)
 // getActiveTemplate 读取 appStore.config（响应式），config 加载后会重新计算
 const activeTemplate = computed(() => getActiveTemplate())
+const isClassicStore = computed(() => activeTemplate.value === 'classic' && !isResellerConsole.value)
 
 // 模板来自异步的站点配置。已有线索（预览覆盖 / 上次访问记住的模板）时立即渲染外壳；
 // 首次访问则等配置返回再渲染，避免先闪一下 classic 外壳。配置加载失败时由首个路由就绪兜底
