@@ -16,31 +16,39 @@
       </form>
     </header>
 
-    <nav v-if="categoryGroups.length" class="qshan-categories" :aria-label="t('products.categoryLabel')">
-      <button type="button" :aria-pressed="!selectedCategory" @click="selectCategory(null)">
-        {{ t('products.allCategories') }}
-      </button>
-      <button
-        v-for="group in categoryGroups"
-        :key="group.id"
-        type="button"
-        :aria-pressed="activeGroup?.id === group.id"
-        @click="selectCategory(group.id)"
-      >
-        {{ getLocalizedText(group.name) }}
-      </button>
+    <nav v-if="categoryGroups.length" class="qshan-category-panel" :aria-label="t('products.categoryLabel')">
+      <div class="qshan-category-label" aria-hidden="true">
+        <LayoutGrid />
+        {{ t('products.categoryLabel') }}
+      </div>
+      <div class="qshan-categories">
+        <button type="button" :aria-pressed="!selectedCategory" @click="selectCategory(null)">
+          <span>{{ t('products.allCategories') }}</span>
+          <ChevronRight aria-hidden="true" />
+        </button>
+        <button
+          v-for="group in categoryGroups"
+          :key="group.id"
+          type="button"
+          :aria-pressed="activeGroup?.id === group.id"
+          @click="selectCategory(group.id)"
+        >
+          <span>{{ getLocalizedText(group.name) }}</span>
+          <ChevronRight aria-hidden="true" />
+        </button>
+      </div>
+      <div v-if="activeGroup?.children.length" class="qshan-subcategories">
+        <button
+          v-for="child in activeGroup.children"
+          :key="child.id"
+          type="button"
+          :aria-pressed="selectedCategory === child.id"
+          @click="selectCategory(child.id)"
+        >
+          <span>{{ getLocalizedText(child.name) }}</span>
+        </button>
+      </div>
     </nav>
-    <div v-if="activeGroup?.children.length" class="qshan-subcategories">
-      <button
-        v-for="child in activeGroup.children"
-        :key="child.id"
-        type="button"
-        :aria-pressed="selectedCategory === child.id"
-        @click="selectCategory(child.id)"
-      >
-        {{ getLocalizedText(child.name) }}
-      </button>
-    </div>
 
     <div class="qshan-products" :aria-busy="loading">
       <div v-if="loading" :class="isList ? 'qshan-list-group' : gridClass" aria-hidden="true">
@@ -52,9 +60,12 @@
           </div>
         </template>
         <div v-for="i in 12" v-else :key="i" class="qshan-catalog-placeholder bg-card">
-          <div class="size-9 rounded-md theme-skeleton"></div>
-          <div class="mt-4 h-4 w-2/3 rounded theme-skeleton"></div>
-          <div class="mt-5 h-5 w-16 rounded theme-skeleton"></div>
+          <div class="qshan-placeholder-cover theme-skeleton"></div>
+          <div class="space-y-2">
+            <div class="h-4 w-4/5 theme-skeleton"></div>
+            <div class="h-3 w-3/5 theme-skeleton"></div>
+          </div>
+          <div class="qshan-placeholder-price h-11 theme-skeleton"></div>
         </div>
       </div>
 
@@ -158,7 +169,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ChevronRight, Search, X } from 'lucide-vue-next'
+import { ChevronRight, LayoutGrid, Search, X } from 'lucide-vue-next'
 import { getImageUrl } from '../utils/image'
 import { useLocalized } from '../composables/useProduct'
 import { useProductList } from '../composables/useProductList'

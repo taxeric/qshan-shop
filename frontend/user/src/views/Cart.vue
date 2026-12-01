@@ -95,7 +95,7 @@
 
                 <div class="text-right">
                   <p class="text-xs tabular-nums text-muted-foreground">{{ formatPrice(item.priceAmount, totalCurrency) }} × {{ item.quantity }}</p>
-                  <p class="text-[19px] font-bold leading-tight tracking-tight tabular-nums">{{ itemSubtotal(item) }}</p>
+                  <p class="qshan-digits text-[19px] leading-tight">{{ itemSubtotal(item) }}</p>
                 </div>
               </div>
               <p v-if="quantityWarning(item)" class="mt-3 rounded-xl bg-warning/10 px-3 py-2 text-xs font-medium text-warning">
@@ -113,13 +113,13 @@
           </div>
           <div class="mt-4 flex items-baseline justify-between border-t pt-4">
             <span class="text-sm text-muted-foreground">{{ t('cart.totalLabel') }}</span>
-            <span class="text-[32px] font-bold leading-none tracking-tight tabular-nums">
+            <span class="qshan-price-ticket qshan-digits text-[32px] leading-none">
               {{ formatPrice(totalAmount, '') }}<span class="ml-1.5 text-sm font-medium text-muted-foreground">{{ totalCurrency }}</span>
             </span>
           </div>
 
           <div class="mt-6 space-y-2">
-            <Button as-child class="h-12 w-full rounded-full bg-foreground font-semibold text-background hover:bg-foreground/85">
+            <Button as-child class="qshan-primary-action h-12 w-full font-semibold">
               <router-link to="/checkout">{{ t('cart.checkout') }}</router-link>
             </Button>
             <Button as-child variant="secondary" class="h-12 w-full rounded-full font-semibold">

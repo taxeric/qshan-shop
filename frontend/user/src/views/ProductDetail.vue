@@ -33,20 +33,9 @@
           <section class="qshan-detail-overview lg:col-span-7">
             <p v-if="categoryName" class="qshan-detail-category">{{ categoryName }}</p>
             <h1>{{ getLocalizedText(product.title) }}</h1>
-            <p v-if="getLocalizedText(product.description)" class="qshan-detail-description">
-              {{ getLocalizedText(product.description) }}
-            </p>
-            <ProductStage
-              v-if="images.length"
-              class="mt-6"
-              :images="images"
-              :current-image="currentImage"
-              :product-title="getLocalizedText(product.title)"
-              @update:current-image="currentImage = $event"
-            />
           </section>
 
-          <div class="buy-panel qshan-commerce-panel border bg-card p-5 md:p-8 lg:sticky lg:top-24 lg:col-span-5 lg:row-span-2 lg:self-start lg:overflow-y-auto">
+          <div class="buy-panel qshan-commerce-panel border bg-card p-5 md:p-8 lg:sticky lg:top-24 lg:col-span-5 lg:col-start-8 lg:row-span-3 lg:row-start-1 lg:self-start lg:overflow-y-auto">
             <div class="flex flex-wrap items-center gap-1.5">
               <Badge :variant="product.purchase_type === 'guest' ? 'warning' : 'success'">
                 <UserPlus v-if="product.purchase_type === 'guest'" class="h-3 w-3" />
@@ -65,9 +54,9 @@
             </div>
 
             <!-- 价格：数字大、币种小；有优惠时原价划线跟在后面，下面一行说明省了多少 -->
-            <div class="mt-6" :class="price.tone">
+            <div class="qshan-detail-price mt-6" :class="price.tone">
               <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <span class="text-[40px] font-bold leading-none tracking-tight tabular-nums" :class="!price.tone && 'text-foreground'">
+                <span class="qshan-price-ticket qshan-digits text-[40px] leading-none">
                   {{ formatPrice(price.final, '') }}<span class="ml-1.5 text-sm font-medium text-muted-foreground">{{ siteCurrency }}</span>
                 </span>
                 <span v-if="price.original" class="theme-price-original">{{ formatPrice(price.original, siteCurrency) }}</span>
@@ -172,7 +161,7 @@
                 <AlertDescription class="font-semibold text-warning">{{ purchaseWarning }}</AlertDescription>
               </Alert>
 
-              <Button v-if="requiresLogin" :class="[inkButton, 'w-full']" @click="goLogin">
+              <Button v-if="requiresLogin" class="qshan-primary-action h-12 w-full font-semibold" @click="goLogin">
                 {{ t('productDetail.loginToBuy') }}
               </Button>
               <div v-else class="grid grid-cols-2 gap-3">
@@ -180,7 +169,7 @@
                   <ShoppingCart />
                   {{ t('productDetail.addToCart') }}
                 </Button>
-                <Button :class="inkButton" :disabled="!canPurchase" @click="buyNow">
+                <Button class="qshan-primary-action h-12 font-semibold" :disabled="!canPurchase" @click="buyNow">
                   {{ t('productDetail.buyNow') }}
                 </Button>
               </div>
@@ -193,12 +182,27 @@
             </div>
           </div>
 
-          <div v-if="product.content || relatedPosts.length" class="min-w-0 space-y-5 lg:col-span-7 lg:space-y-6">
-            <section v-if="product.content" class="qshan-commerce-panel border bg-card p-5 md:rounded-xl md:p-8">
+          <ProductStage
+            class="min-w-0 lg:col-span-7"
+            :class="{ 'hidden lg:block': !images.length }"
+            :images="images"
+            :current-image="currentImage"
+            :product-title="getLocalizedText(product.title)"
+            @update:current-image="currentImage = $event"
+          />
+          <div
+            v-if="getLocalizedText(product.description) || product.content || relatedPosts.length"
+            class="min-w-0 space-y-5 lg:col-span-7 lg:space-y-6"
+          >
+            <section v-if="getLocalizedText(product.description) || product.content" class="qshan-commerce-panel border bg-card p-5 md:p-8">
               <h2 class="mb-5 text-[19px] font-bold tracking-tight md:text-[22px]">{{ t('productDetail.details') }}</h2>
+              <p v-if="getLocalizedText(product.description)" class="qshan-detail-description">
+                {{ getLocalizedText(product.description) }}
+              </p>
               <div
+                v-if="product.content"
                 v-html="processHtmlForDisplay(getLocalizedText(product.content))"
-                class="prose prose-gray max-w-none theme-prose dark:prose-invert"
+                class="prose prose-gray mt-5 max-w-none theme-prose dark:prose-invert"
               ></div>
             </section>
 
@@ -342,7 +346,6 @@ const {
 } = useProductDetail({ onLoaded: () => setupMobileBarObserver() })
 
 // 主操作用墨色，与首页一致；蓝色只留给链接
-const inkButton = 'h-12 rounded-full bg-foreground font-semibold text-background hover:bg-foreground/85'
 
 const TONE = {
   member: 'text-amber-600 dark:text-amber-300',

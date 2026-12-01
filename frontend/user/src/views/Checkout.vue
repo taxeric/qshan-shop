@@ -49,7 +49,7 @@
                 </div>
                 <div class="shrink-0 text-right">
                   <p
-                    class="whitespace-nowrap text-[17px] font-bold leading-tight tracking-tight tabular-nums"
+                    class="qshan-digits whitespace-nowrap text-[17px] leading-tight"
                     :class="checkoutItemHasPriceDiscount(item) && 'text-rose-600 dark:text-rose-300'"
                   >
                     {{ checkoutItemPriceParts(item).integer }}{{ checkoutItemPriceParts(item).decimal }}<span class="ml-1 text-xs font-medium text-muted-foreground">{{ checkoutItemCurrency }}</span>
@@ -166,7 +166,7 @@
           </dl>
           <div class="mt-4 flex items-baseline justify-between border-t pt-4">
             <span class="text-sm text-muted-foreground">{{ t('checkout.previewTotal') }}</span>
-            <span class="text-[32px] font-bold leading-none tracking-tight tabular-nums" :class="(previewLoading || couponRefreshing) && 'opacity-40'">
+            <span class="qshan-price-ticket qshan-digits text-[32px] leading-none" :class="(previewLoading || couponRefreshing) && 'opacity-40'">
               {{ formatPrice(previewTotal, '') }}<span class="ml-1.5 text-sm font-medium text-muted-foreground">{{ previewCurrency }}</span>
             </span>
           </div>
@@ -244,7 +244,7 @@
           </div>
 
           <Button
-            class="mt-6 h-12 w-full rounded-full bg-foreground font-semibold text-background hover:bg-foreground/85"
+            class="qshan-primary-action mt-6 h-12 w-full font-semibold"
             :disabled="!canSubmit"
             @click="handleSubmit"
           >

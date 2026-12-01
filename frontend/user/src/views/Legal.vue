@@ -21,6 +21,7 @@
           <FileText class="w-12 h-12 mb-4 text-muted-foreground" :stroke-width="1.5" />
           <p class="text-lg font-medium">{{ t('common.noContent') }}</p>
         </div>
+        <OpenSourceCredit v-if="props.type === 'terms'" />
       </div>
     </div>
   </div>
@@ -30,6 +31,7 @@
 import { useI18n } from 'vue-i18n'
 import { FileText, Loader2 } from 'lucide-vue-next'
 import { useLegal } from '../composables/useLegal'
+import OpenSourceCredit from '../components/OpenSourceCredit.vue'
 
 const { t } = useI18n()
 

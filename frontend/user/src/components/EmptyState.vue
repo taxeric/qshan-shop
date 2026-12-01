@@ -1,6 +1,6 @@
 <template>
   <div
-    class="text-center theme-slide-up rounded-[22px] border border-dashed"
+    class="qshan-empty text-center theme-slide-up rounded-[22px] border border-dashed"
     :class="[
       sizeClass,
     ]"

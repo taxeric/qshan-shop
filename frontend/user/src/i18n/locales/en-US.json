@@ -1,5 +1,11 @@
 {
   "qshan": {
+    "home": {
+      "title": "Digital Goods Store",
+      "description": "Shop software, subscriptions, and digital services. See each listing for delivery details.",
+      "browse": "Browse products"
+    },
+    "source": "Open-source project",
     "actions": {
       "openMenu": "Open menu",
       "pauseSnow": "Turn off snowfall",
@@ -149,7 +155,7 @@
   },
   "home": {
     "hero": {
-      "title": "Dujiao-Next",
+      "title": "qshan-shop",
       "subtitle": "Professional Products and Services Provider",
       "cta": "Browse Products",
       "badge": "Next Gen Digital Store"
@@ -299,8 +305,8 @@
   },
   "about": {
     "title": "About Us",
-    "subtitle": "Learn about Dujiao-Next",
-    "introduction": "Dujiao-Next is a professional online studio dedicated to providing high-quality products and services to our customers. Innovation, professionalism, and efficiency are our core values, and we constantly pursue excellence to create value for our customers.",
+    "subtitle": "About this store",
+    "introduction": "Shop software, subscriptions, and digital services.",
     "ourServices": "Our Services",
     "service1": "Premium Product Recommendations & Sales",
     "service2": "Professional Pre-sales Consulting",

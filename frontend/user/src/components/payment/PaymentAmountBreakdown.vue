@@ -1,7 +1,7 @@
 <template>
   <div class="bg-secondary border rounded-2xl p-4">
     <div class="text-xs [.vault-tokens_&]:uppercase [.vault-tokens_&]:tracking-wider text-muted-foreground">{{ t('payment.payableAmountLabel') }}</div>
-    <div class="mt-1 text-2xl font-bold text-foreground">{{ payableAmountDisplay }}</div>
+    <div class="qshan-payable-amount mt-1 text-2xl font-bold text-foreground">{{ payableAmountDisplay }}</div>
     <div class="mt-4 space-y-2 text-xs">
       <div class="flex items-center justify-between gap-4">
         <span class="text-muted-foreground">{{ t('orderDetail.amountTotal') }}</span>

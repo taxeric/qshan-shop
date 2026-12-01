@@ -1,6 +1,6 @@
 <template>
   <ol
-    class="flex list-none items-center"
+    class="qshan-checkout-steps flex list-none items-center"
     :class="plain ? '' : 'rounded-2xl border bg-card/80 p-4 backdrop-blur'"
     :aria-label="t('checkoutSteps.label')"
   >
@@ -18,7 +18,7 @@
         ></div>
         <div class="flex items-center gap-2 shrink-0">
           <span
-            class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold border-2 transition-colors"
+            class="qshan-step-index w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold border-2 transition-colors"
             :class="step.status === 'upcoming'
               ? 'border-border text-muted-foreground'
               : plain ? 'border-transparent bg-foreground text-background' : 'border-transparent bg-primary text-primary-foreground'"
@@ -27,7 +27,7 @@
             <span v-else>{{ idx + 1 }}</span>
           </span>
           <span
-            class="text-sm font-medium hidden sm:inline"
+            class="qshan-step-label text-sm font-medium hidden sm:inline"
             :class="step.status !== 'upcoming' ? 'text-foreground' : 'text-muted-foreground'"
           >
             {{ step.label }}

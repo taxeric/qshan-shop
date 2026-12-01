@@ -1,5 +1,5 @@
 <template>
-  <nav class="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-card/90 backdrop-blur-xl border-t theme-safe-bottom">
+  <nav class="qshan-mobile-nav lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-card/90 backdrop-blur-xl border-t theme-safe-bottom">
     <div class="flex items-stretch h-14">
       <router-link
         v-for="item in navItems"
@@ -7,6 +7,7 @@
         :to="item.path"
         class="flex-1 flex flex-col items-center justify-center gap-0.5 text-xs transition-colors min-h-[44px]"
         :class="isActive(item.path) ? 'text-foreground font-semibold' : 'text-muted-foreground'"
+        :aria-current="isActive(item.path) ? 'page' : undefined"
       >
         <!-- Home -->
         <Home v-if="item.icon === 'home'" class="w-5 h-5" />
@@ -16,7 +17,7 @@
         <div v-else-if="item.icon === 'cart'" class="relative">
           <ShoppingCart class="w-5 h-5" />
           <span v-if="cartCount > 0"
-            class="absolute -top-1.5 -right-2.5 bg-foreground text-background font-bold text-[10px] min-w-[16px] h-4 flex items-center justify-center rounded-full px-1">
+            class="qshan-cart-count absolute -top-1.5 -right-2.5 bg-foreground text-background font-bold text-[10px] min-w-[16px] h-4 flex items-center justify-center rounded-full px-1">
             {{ cartCount > 99 ? '99+' : cartCount }}
           </span>
         </div>

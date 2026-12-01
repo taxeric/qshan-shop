@@ -1,5 +1,11 @@
 {
   "qshan": {
+    "home": {
+      "title": "數位商品商店",
+      "description": "選購軟體、訂閱與數位服務，交付方式見商品詳情。",
+      "browse": "瀏覽商品"
+    },
+    "source": "開源專案",
     "actions": {
       "openMenu": "開啟選單",
       "pauseSnow": "關閉飄雪",
@@ -149,7 +155,7 @@
   },
   "home": {
     "hero": {
-      "title": "Dujiao-Next · D&N",
+      "title": "qshan-shop",
       "subtitle": "專業的產品與服務提供商",
       "cta": "瀏覽商品",
       "badge": "新一代數位商店"
@@ -299,8 +305,8 @@
   },
   "about": {
     "title": "關於我們",
-    "subtitle": "了解Dujiao-Next",
-    "introduction": "Dujiao-Next（D&N）是一家專業的線上工作室，致力於為客戶提供優質的產品和服務。我們以創新、專業、高效為核心價值觀，不斷追求卓越，為客戶創造價值。",
+    "subtitle": "了解本店",
+    "introduction": "在這裡選購軟體、訂閱與數位服務。",
     "ourServices": "我們的服務",
     "service1": "優質商品推薦與銷售",
     "service2": "專業的售前諮詢服務",

@@ -2,7 +2,7 @@
   <div>
     <div class="qshan-product-stage" @touchstart.passive="onTouchStart" @touchend.passive="onTouchEnd">
       <img v-if="shownImage" :src="shownImage" :alt="productTitle" @error="failedImage = currentImage" />
-      <Boxes v-else aria-hidden="true" />
+      <span v-else class="qshan-box-glyph" aria-hidden="true"></span>
     </div>
 
     <div v-if="images.length > 1" class="mt-3 flex gap-2 overflow-x-auto p-1 scrollbar-hide">
@@ -24,7 +24,6 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { Boxes } from 'lucide-vue-next'
 
 const props = defineProps<{
   images: string[]
@@ -36,7 +35,7 @@ const emit = defineEmits<{
   'update:currentImage': [value: string]
 }>()
 
-// 图片加载失败时退回首字母占位，与商品卡一致
+// 图片加载失败时显示与商品卡一致的像素占位
 const failedImage = ref('')
 const shownImage = computed(() => (props.currentImage !== failedImage.value ? props.currentImage : ''))
 

@@ -786,7 +786,7 @@ body:not(.vault-tokens):not(.atelier-tokens) :is([data-slot='checkbox'], [data-s
 }
 
 /* 默认模板的主按钮统一为墨色胶囊，兜住没有单独写墨色类的 Button */
-body:not(.vault-tokens):not(.atelier-tokens) [data-slot='button'].bg-primary {
+body:not(.vault-tokens, .atelier-tokens, :has(.qshan-store)) [data-slot='button'].bg-primary {
   --ui-accent: var(--ui-text-primary);
   --ui-text-on-accent: var(--ui-bg-page);
   --ui-radius-sm: 9999px;

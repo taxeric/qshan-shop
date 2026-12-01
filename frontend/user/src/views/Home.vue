@@ -1,21 +1,25 @@
 <template>
   <div class="qshan-home">
     <section
-      v-if="heroBanner"
+      v-if="showHero"
       class="qshan-hero qshan-width"
+      :class="{ 'qshan-hero--compact': !heroBanner }"
       @touchstart="onBannerTouchStart"
       @touchend="onBannerTouchEnd"
     >
       <div class="qshan-hero-copy">
-        <h1>{{ heroTitle }}</h1>
-        <p v-if="campaignSubtitle">{{ campaignSubtitle }}</p>
-        <button type="button" class="qshan-hero-action" @click="goToHeroLink">
+        <h1>{{ heroBanner ? heroTitle : t('qshan.home.title') }}</h1>
+        <p v-if="displaySubtitle">{{ displaySubtitle }}</p>
+        <button v-if="heroBanner" type="button" class="qshan-hero-action" @click="goToHeroLink">
           {{ heroPrimaryButtonText }} <ArrowUpRight aria-hidden="true" />
         </button>
+        <a v-else href="#home-catalog" class="qshan-hero-action">
+          {{ t('qshan.home.browse') }} <ArrowDown aria-hidden="true" />
+        </a>
       </div>
-      <div v-if="heroImage" class="qshan-hero-media">
+      <div class="qshan-hero-media" :class="{ 'qshan-hero-media--pixel': !heroImage }">
         <img
-          :src="heroImage"
+          :src="heroImage || winterCity"
           alt=""
           fetchpriority="high"
           class="qshan-hero-image"
@@ -36,7 +40,7 @@
 
     <section id="home-catalog" class="qshan-catalog-section" :aria-label="t('nav.products')">
       <ProductCatalog
-        :heading="heroBanner ? 'h2' : 'h1'"
+        :heading="showHero ? 'h2' : 'h1'"
         :layout="isListMode ? 'list' : 'grid'"
         :category-preview-limit="3"
         @category-name="seoCategoryName = $event"
@@ -71,7 +75,8 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { ArrowUpRight } from 'lucide-vue-next'
+import { ArrowDown, ArrowUpRight } from 'lucide-vue-next'
+import winterCity from '../assets/qshan/winter-city.webp'
 import { postAPI } from '../api'
 import { useLocalized } from '../composables/useProduct'
 import { useBannerCarousel } from '../composables/useBannerCarousel'
@@ -116,10 +121,13 @@ const {
   stopHeroAutoPlay,
 } = useBannerCarousel()
 
-const campaignSubtitle = computed(() => getLocalizedText(heroBanner.value?.subtitle))
+const displaySubtitle = computed(() => heroBanner.value
+  ? getLocalizedText(heroBanner.value.subtitle)
+  : t('qshan.home.description'))
 
 // ==================== SEO ====================
 const route = useRoute()
+const showHero = computed(() => route.name === 'home' || Boolean(heroBanner.value))
 const seoCategoryName = ref('')
 usePageSeo({
   canonicalPath: () => route.path,

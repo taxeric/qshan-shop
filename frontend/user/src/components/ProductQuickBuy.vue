@@ -12,7 +12,7 @@
     >
       <div
         v-if="visible"
-        class="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px]"
+        class="qshan-quick-overlay fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px]"
         @click="close"
       />
     </Transition>
@@ -40,7 +40,7 @@
           role="dialog"
           aria-modal="true"
           class="
-            w-full max-h-[85vh] flex flex-col
+            qshan-quick-buy w-full max-h-[85vh] flex flex-col
             rounded-t-2xl md:rounded-2xl
             bg-card/95 backdrop-blur-xl text-card-foreground border-t md:border
             shadow-2xl
@@ -54,7 +54,7 @@
           </div>
 
           <!-- Desktop header bar -->
-          <div class="hidden md:flex items-center justify-between px-5 pt-4 pb-0 shrink-0">
+          <div class="qshan-dialog-bar hidden md:flex items-center justify-between px-5 pt-4 pb-0 shrink-0">
             <h2 class="text-sm font-semibold text-foreground">{{ t('quickBuy.title') }}</h2>
             <Button type="button" variant="ghost" size="icon" class="-mr-1 text-muted-foreground" @click="close">
               <X />
@@ -76,8 +76,9 @@
                   :alt="productTitle"
                   class="w-full h-full object-cover"
                 />
-                <div v-else class="w-full h-full flex items-center justify-center bg-muted">
-                  <ImageIcon class="w-7 h-7 text-muted-foreground" :stroke-width="1.5" />
+                <div v-else class="qshan-quick-art w-full h-full flex items-center justify-center bg-muted">
+                  <span class="qshan-box-glyph" aria-hidden="true"></span>
+                  <ImageIcon class="qshan-quick-original-icon w-7 h-7 text-muted-foreground" :stroke-width="1.5" />
                 </div>
               </div>
 
@@ -106,7 +107,7 @@
                 </div>
 
                 <!-- Price -->
-                <div class="mt-auto pt-1">
+                <div class="qshan-quick-price mt-auto pt-1">
                   <template v-if="selectedSku && hasSelectedSkuWholesalePrice">
                     <span
                       class="text-lg md:text-xl font-bold"

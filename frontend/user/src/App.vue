@@ -1,7 +1,7 @@
 <template>
   <div
     id="app"
-    :class="{ 'qshan-store': isClassicStore, 'qshan-store--product-detail': isClassicStore && route.name === 'product-detail' }"
+    :class="{ 'qshan-store': isClassicStore, 'qshan-store--street': showHomeStreet, 'qshan-store--catalog-street': showCatalogStreet }"
     class="min-h-screen bg-background text-foreground flex flex-col"
   >
     <!-- 首次访问还不知道站点用哪套模板时先不渲染外壳，等配置返回（见 shellReady） -->
@@ -31,16 +31,22 @@
       <!-- classic 模板 / 分销控制台（保持原有结构不变） -->
       <template v-else>
         <img
-          v-if="!isResellerConsole"
+          v-if="showHomeStreet || showCatalogStreet"
           :src="winterStreetArtwork"
           class="qshan-street-backdrop"
+          :class="{ 'qshan-catalog-street': showCatalogStreet }"
           alt=""
           aria-hidden="true"
-          fetchpriority="high"
+          decoding="async"
         />
-        <Navbar v-if="!isResellerConsole" :snow-enabled="snowEnabled" @toggle-snow="snowEnabled = !snowEnabled" />
-        <WinterSnow v-if="!isResellerConsole && snowEnabled" />
-        <main class="flex-1" :class="isResellerConsole ? '' : 'qshan-store-main pb-14 lg:pb-0'">
+        <Navbar
+          v-if="!isResellerConsole"
+          :snow-enabled="snowEnabled"
+          :show-snow-control="showHomeStreet"
+          @toggle-snow="snowEnabled = !snowEnabled"
+        />
+        <WinterSnow v-if="showHomeStreet && snowEnabled" />
+        <main class="flex-1" :class="{ 'qshan-store-main pb-14 lg:pb-0': isClassicStore }">
           <ErrorBoundary>
             <RouterView v-slot="{ Component }">
               <Transition name="page-fade" mode="out-in">
@@ -76,10 +82,6 @@ import ConfirmDialog from './components/ConfirmDialog.vue'
 import ErrorBoundary from './components/ErrorBoundary.vue'
 import BackToTop from './components/BackToTop.vue'
 import MobileBottomNav from './components/MobileBottomNav.vue'
-import '@fontsource/rubik/latin-400.css'
-import '@fontsource/rubik/latin-500.css'
-import '@fontsource/rubik/latin-600.css'
-import '@fontsource/rubik/latin-700.css'
 import './templates/classic/styles/qshan.css'
 
 // 独立模板外壳按需加载，classic 用户不会拉取其 chunk/样式
@@ -94,6 +96,9 @@ const isResellerConsole = computed(() => route.meta.resellerConsole === true)
 // getActiveTemplate 读取 appStore.config（响应式），config 加载后会重新计算
 const activeTemplate = computed(() => getActiveTemplate())
 const isClassicStore = computed(() => activeTemplate.value === 'classic' && !isResellerConsole.value)
+const showHomeStreet = computed(() => isClassicStore.value && route.name === 'home')
+const showCatalogStreet = computed(() =>
+  isClassicStore.value && (route.name === 'products' || route.name === 'category-products'))
 
 // 模板来自异步的站点配置。已有线索（预览覆盖 / 上次访问记住的模板）时立即渲染外壳；
 // 首次访问则等配置返回再渲染，避免先闪一下 classic 外壳。配置加载失败时由首个路由就绪兜底

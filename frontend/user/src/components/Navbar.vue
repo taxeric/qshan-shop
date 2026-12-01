@@ -37,14 +37,14 @@
       </div>
 
       <!-- Right Side Actions -->
-      <div class="flex items-center shrink-0 gap-1 md:gap-2">
+      <div class="qshan-bar-tools flex items-center shrink-0 gap-1 md:gap-2">
         <!-- Cart (desktop only, mobile has bottom nav) -->
         <Button as-child variant="ghost" size="sm" class="hidden lg:flex relative gap-2 text-muted-foreground">
           <router-link to="/cart">
             <ShoppingCart class="w-4 h-4 shrink-0" />
             <span class="text-xs font-medium">{{ t('navbar.cart') }}</span>
             <span v-if="cartCount > 0"
-              class="absolute -top-1 -right-1 inline-flex items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none min-w-[1.1rem] bg-foreground text-background"
+              class="qshan-cart-count absolute -top-1 -right-1 inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-bold leading-none min-w-[1.1rem] bg-primary text-primary-foreground"
               :class="{ 'theme-bounce-in': cartBounce }">
               {{ cartCount }}
             </span>
@@ -79,7 +79,7 @@
           {{ t('navbar.logout') }}
         </Button>
         <Button
-          v-if="reducedMotion !== 'reduce'"
+          v-if="showSnowControl && reducedMotion !== 'reduce'"
           variant="ghost"
           size="icon"
           class="qshan-snow-toggle text-muted-foreground"
@@ -143,7 +143,7 @@
       leave-from-class="translate-x-0"
       leave-to-class="translate-x-full">
       <div v-if="showMobileMenu"
-        class="lg:hidden fixed right-0 top-0 bottom-0 z-[70] w-72 max-w-[80vw] bg-card/95 backdrop-blur-xl border-l overflow-y-auto"
+        class="qshan-drawer lg:hidden fixed right-0 top-0 bottom-0 z-[70] w-72 max-w-[80vw] bg-card border-l overflow-y-auto"
         style="overscroll-behavior: none;">
         <div class="p-5 space-y-1">
           <!-- Header -->
@@ -231,7 +231,7 @@ const appStore = useAppStore()
 const cartStore = useCartStore()
 const userAuthStore = useUserAuthStore()
 const reducedMotion = usePreferredReducedMotion()
-defineProps<{ snowEnabled: boolean }>()
+defineProps<{ snowEnabled: boolean; showSnowControl: boolean }>()
 defineEmits<{ toggleSnow: [] }>()
 const { primaryNavItems, secondaryNavItems } = useNavConfig()
 

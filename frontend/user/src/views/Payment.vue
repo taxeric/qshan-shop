@@ -51,7 +51,7 @@
         <Alert v-if="guestAuthError" variant="destructive" class="mt-4">
           <AlertDescription>{{ guestAuthError }}</AlertDescription>
         </Alert>
-        <Button class="mt-4 h-11 px-6 rounded-full bg-foreground font-semibold text-background hover:bg-foreground/85" @click="handleGuestAuthSubmit">
+        <Button class="qshan-primary-action mt-4 h-11 px-6 font-semibold" @click="handleGuestAuthSubmit">
           {{ t('payment.guestAuthSubmit') }}
         </Button>
       </div>
@@ -118,7 +118,7 @@
 
               <div v-else class="rounded-2xl bg-secondary/60 p-6">
                 <div class="text-sm text-muted-foreground mb-3">{{ t('payment.openPayLink') }}</div>
-                <Button type="button" variant="default" class="h-11 px-5 rounded-full bg-foreground font-semibold text-background hover:bg-foreground/85" @click="handleOpenPayLink">
+                <Button type="button" variant="default" class="qshan-primary-action h-11 px-5 font-semibold" @click="handleOpenPayLink">
                   <ExternalLink class="h-4 w-4" aria-hidden="true" />
                   {{ t('payment.openPayLink') }}
                 </Button>
@@ -219,7 +219,7 @@
             </div>
             <div class="w-full md:w-auto md:min-w-[280px] rounded-2xl bg-secondary/60 p-4">
               <div class="text-xs text-muted-foreground md:text-right">{{ t('payment.payableAmountLabel') }}</div>
-              <div class="mt-1 text-[28px] font-bold leading-tight tracking-tight tabular-nums md:text-right">{{ payableAmountDisplay }}</div>
+              <div class="qshan-digits mt-1 text-[28px] leading-tight text-primary md:text-right">{{ payableAmountDisplay }}</div>
               <div class="mt-4 space-y-2 text-xs">
                 <div class="flex items-center justify-between gap-4">
                   <span class="text-muted-foreground">{{ t('orderDetail.amountTotal') }}</span>
@@ -424,7 +424,7 @@
             </div>
 
             <div v-if="showPayLink" class="mt-6 flex flex-col md:flex-row md:items-center gap-3">
-              <Button type="button" variant="default" class="h-11 px-5 rounded-full bg-foreground font-semibold text-background hover:bg-foreground/85" @click="handleOpenPayLink">
+              <Button type="button" variant="default" class="qshan-primary-action h-11 px-5 font-semibold" @click="handleOpenPayLink">
                 <ExternalLink class="h-4 w-4" aria-hidden="true" />
                 {{ t('payment.openPayLink') }}
               </Button>
@@ -477,7 +477,7 @@
             {{ t('payment.selectChannelError') }}
           </div>
 
-          <Button class="h-12 w-full rounded-full bg-foreground font-semibold text-background hover:bg-foreground/85" :disabled="!canSubmitPayment" @click="handlePayment">
+          <Button class="qshan-primary-action h-12 w-full font-semibold" :disabled="!canSubmitPayment" @click="handlePayment">
             {{ submitting ? t('payment.submitting') : t('payment.submitButton') }}
           </Button>
           <Button variant="secondary" class="mt-2 h-12 w-full rounded-full font-semibold" :disabled="loading" @click="handleRefresh">

@@ -1,8 +1,13 @@
 <template>
   <transition name="fade">
     <div v-if="loading"
-      class="fixed inset-0 z-50 flex items-center justify-center theme-overlay backdrop-blur-xl transition-all duration-500">
-      <div class="relative flex flex-col items-center gap-8">
+      class="qshan-loading fixed inset-0 z-50 flex items-center justify-center theme-overlay backdrop-blur-xl transition-all duration-500"
+      role="status">
+      <div class="qshan-loading-panel hidden">
+        <span>{{ t('common.loading') }}</span>
+        <span class="qshan-loading-meter" aria-hidden="true"></span>
+      </div>
+      <div class="qshan-loading-spinner relative flex flex-col items-center gap-8">
         <div class="relative w-20 h-20">
           <div class="absolute inset-0 rounded-full border"></div>
           <div
@@ -22,7 +27,7 @@
         <!-- Text -->
         <div class="flex flex-col items-center gap-2">
           <div class="text-xl font-bold tracking-[0.2em] text-foreground animate-pulse">
-            LOADING
+            {{ t('common.loading') }}
           </div>
           <div class="flex gap-1 h-1">
             <div class="w-1 h-1 bg-current text-muted-foreground rounded-full animate-bounce delay-100"></div>
@@ -36,6 +41,10 @@
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
+
 defineProps<{
   loading: boolean
 }>()

@@ -1,5 +1,6 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { useAppStore } from '../stores/app'
 
 /**
@@ -8,11 +9,12 @@ import { useAppStore } from '../stores/app'
  */
 export function useNotFound() {
   const router = useRouter()
+  const { t } = useI18n()
   const appStore = useAppStore()
 
   const brandSiteName = computed(() => {
     const siteName = String(appStore.config?.brand?.site_name || '').trim()
-    return siteName !== '' ? siteName : 'Dujiao-Next'
+    return siteName !== '' ? siteName : t('common.siteName')
   })
 
   const goBack = () => {

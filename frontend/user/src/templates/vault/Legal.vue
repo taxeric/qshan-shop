@@ -15,6 +15,7 @@
         <FileText class="h-10 w-10 opacity-60" />
         <p>{{ t('common.noContent') }}</p>
       </div>
+      <OpenSourceCredit v-if="props.type === 'terms'" />
     </Card>
   </div>
 </template>
@@ -24,6 +25,7 @@ import { useI18n } from 'vue-i18n'
 import { FileText, Loader2 } from 'lucide-vue-next'
 import { Card } from '@/components/ui/card'
 import { useLegal } from '../../composables/useLegal'
+import OpenSourceCredit from '../../components/OpenSourceCredit.vue'
 
 const { t } = useI18n()
 

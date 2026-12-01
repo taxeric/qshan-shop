@@ -7,7 +7,7 @@
   >
     <div class="flex min-w-0 items-center gap-3 max-md:flex-1">
       <div class="qshan-product-icon" aria-hidden="true">
-        <Boxes />
+        <span class="qshan-box-glyph"></span>
         <img v-if="hasImage" :src="displayImageSrc" alt="" loading="lazy" decoding="async" @error="handleImageError" />
       </div>
       <div class="min-w-0">
@@ -44,7 +44,7 @@
     </span>
 
     <span class="flex min-w-0 items-center gap-1.5 text-[13px] max-md:hidden" :class="stock.text">
-      <span class="h-1.5 w-1.5 shrink-0 rounded-full" :class="stock.dot" aria-hidden="true"></span>
+      <span class="size-1.5 shrink-0" :class="stock.dot" aria-hidden="true"></span>
       <span class="truncate">{{ getStockStatusLabel(product) }}</span>
     </span>
 
@@ -53,8 +53,8 @@
         :aria-label="t('products.originalPriceAria', { price: formatPrice(product.price_amount, siteCurrency) })">
         {{ formatPrice(product.price_amount, siteCurrency) }}
       </span>
-      <span class="flex items-baseline gap-1 whitespace-nowrap" :class="price.class" :aria-label="price.aria">
-        <b class="text-[19px] font-bold leading-tight tracking-tight">{{ formatPrice(price.amount, '') }}</b>
+      <span class="qshan-price-display flex items-baseline gap-1 whitespace-nowrap" :class="price.class" :aria-label="price.aria">
+        <b class="qshan-digits text-[19px] leading-tight">{{ formatPrice(price.amount, '') }}</b>
         <span v-if="siteCurrency" class="text-[11px] font-semibold text-muted-foreground">{{ siteCurrency }}</span>
       </span>
     </div>
@@ -62,7 +62,7 @@
     <button
       type="button"
       class="qshan-product-buy justify-center gap-1.5 px-2 text-[13px] font-semibold"
-      :aria-label="t('products.quickBuyAria')"
+      :aria-label="soldOut ? t('quickBuy.soldOut') : t('products.quickBuyAria')"
       :disabled="soldOut"
       @click="$emit('quickBuy', product)"
     >
@@ -72,26 +72,34 @@
   </article>
 
   <article v-else class="qshan-product-card">
-    <div class="qshan-product-identity">
-      <div class="qshan-product-icon" aria-hidden="true">
-        <Boxes />
-        <img v-if="hasImage" :src="displayImageSrc" alt="" loading="lazy" decoding="async" @error="handleImageError" />
+    <div class="qshan-package-stage" :data-palette="coverPalette" aria-hidden="true">
+      <div class="qshan-package">
+        <div class="qshan-package-label">
+          <img v-if="hasImage" :src="displayImageSrc" alt="" loading="lazy" decoding="async" @error="handleImageError" />
+          <span v-else-if="coverMark" class="qshan-package-mark">{{ coverMark }}</span>
+          <span v-else class="qshan-box-glyph"></span>
+        </div>
       </div>
-      <span v-if="flag" class="qshan-product-flag" :class="flag.class">{{ flag.label }}</span>
     </div>
-    <h3>
-      <RouterLink class="qshan-product-link" :to="`/products/${product.slug}`">{{ title }}</RouterLink>
-    </h3>
-    <div class="qshan-product-meta">
-      <span class="inline-flex items-center gap-1.5">
-        <Zap v-if="product.fulfillment_type === 'auto'" class="size-3.5 shrink-0" aria-hidden="true" />
-        <Clock v-else class="size-3.5 shrink-0" aria-hidden="true" />
-        {{ getFulfillmentTypeLabel(product.fulfillment_type) }}
-      </span>
-      <span v-if="product.stock_status === 'low_stock'" class="font-medium text-warning">{{ getStockStatusLabel(product) }}</span>
-    </div>
-    <div v-if="product.tags?.length" class="qshan-product-tags">
-      <span v-for="(tag, index) in product.tags.slice(0, maxTags)" :key="index">{{ tag }}</span>
+    <div class="qshan-product-info">
+      <h3>
+        <RouterLink class="qshan-product-link" :to="`/products/${product.slug}`">{{ title }}</RouterLink>
+      </h3>
+      <div class="qshan-product-meta">
+        <span class="inline-flex items-center gap-1.5">
+          <Zap v-if="product.fulfillment_type === 'auto'" class="size-3.5 shrink-0" aria-hidden="true" />
+          <Clock v-else class="size-3.5 shrink-0" aria-hidden="true" />
+          {{ getFulfillmentTypeLabel(product.fulfillment_type) }}
+        </span>
+        <span v-if="!soldOut" class="qshan-stock" :class="stock.text">
+          <span class="size-1.5 shrink-0" :class="stock.dot" aria-hidden="true"></span>
+          {{ getStockStatusLabel(product) }}
+        </span>
+      </div>
+      <div v-if="flag || product.tags?.length" class="qshan-product-tags">
+        <span v-if="flag" class="qshan-product-flag" :class="flag.class">{{ flag.label }}</span>
+        <span v-for="(tag, index) in (product.tags ?? []).slice(0, maxTags)" :key="index" class="qshan-product-tag">{{ tag }}</span>
+      </div>
     </div>
 
     <div class="qshan-product-bottom">
@@ -101,18 +109,19 @@
           {{ formatPrice(product.price_amount, siteCurrency) }}
         </span>
         <span :class="price.class" :aria-label="price.aria">
-          <b>{{ formatPrice(price.amount, '') }}</b>
+          <b class="qshan-digits">{{ formatPrice(price.amount, '') }}</b>
           <span v-if="siteCurrency">{{ siteCurrency }}</span>
         </span>
       </div>
       <button
         type="button"
         class="qshan-product-buy"
-        :aria-label="t('products.quickBuyAria')"
+        :aria-label="soldOut ? t('quickBuy.soldOut') : t('products.quickBuyAria')"
         :disabled="soldOut"
         @click="$emit('quickBuy', product)"
       >
-        <ShoppingCart aria-hidden="true" />
+        {{ soldOut ? t('quickBuy.soldOut') : t('products.quickBuy') }}
+        <ChevronRight v-if="!soldOut" aria-hidden="true" />
       </button>
     </div>
   </article>
@@ -126,7 +135,7 @@ export const rowColsClass = 'md:grid md:grid-cols-[minmax(0,1fr)_6.5rem_8.5rem_8
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { computed, ref, watch } from 'vue'
-import { Boxes, Clock, ShoppingCart, Zap } from 'lucide-vue-next'
+import { ChevronRight, Clock, ShoppingCart, Zap } from 'lucide-vue-next'
 import { getFirstImageUrl, getImageUrl } from '../utils/image'
 import { useLocalized, useProductLabels } from '../composables/useProduct'
 
@@ -150,13 +159,15 @@ const { getFulfillmentTypeLabel, getStockStatusLabel, isSoldOut, hasPromotionPri
 const exclusivePrice = computed(() => getCardExclusivePrice(props.product))
 
 const title = computed(() => getLocalizedText(props.product.title))
+const coverMark = computed(() => title.value.match(/[\p{L}\p{N}]{1,2}/u)?.[0]?.toUpperCase() ?? '')
+const coverPalette = computed(() => Math.abs(Number(props.product.category?.id) || 0) % 4)
 const soldOut = computed(() => isSoldOut(props.product))
 const description = computed(() => getLocalizedText(props.product.description))
 
 const price = computed(() => {
   const p = props.product
   if (exclusivePrice.value !== null) {
-    return { amount: exclusivePrice.value, discounted: true, class: 'text-amber-600 dark:text-amber-300', aria: undefined }
+    return { amount: exclusivePrice.value, discounted: true, class: 'text-warning', aria: undefined }
   }
   if (hasPromotionPrice(p)) {
     const amount = getPromotionPriceAmount(p)
@@ -165,7 +176,7 @@ const price = computed(() => {
   return { amount: p.price_amount, discounted: false, class: soldOut.value ? 'text-muted-foreground' : '', aria: t('products.priceAria', { price: formatPrice(p.price_amount, siteCurrency.value) }) }
 })
 
-// 封面左上角只放一个最重要的优惠标记
+// 商品卡只展示优先级最高的优惠标记
 const deal = computed(() => {
   const p = props.product
   if (exclusivePrice.value !== null) return { label: t('products.memberPriceTag'), class: 'bg-amber-400 text-black' }
