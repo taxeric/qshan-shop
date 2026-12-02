@@ -56,7 +56,14 @@
         </div>
       </header>
       <RouterLink v-for="post in posts" :key="post.id" :to="`/blog/${post.slug}`" class="qshan-journal-row">
-        <time :datetime="post.published_at">{{ formatDate(post.published_at) }}</time>
+        <div class="qshan-journal-meta">
+          <time :datetime="post.published_at">{{ formatDate(post.published_at) }}</time>
+          <span
+            v-if="post.type === 'notice' || post.type === 'blog'"
+            class="qshan-journal-type"
+            :class="{ 'qshan-journal-type--notice': post.type === 'notice' }"
+          >{{ t(post.type === 'notice' ? 'nav.notice' : 'nav.blog') }}</span>
+        </div>
         <h3>{{ getLocalizedText(post.title) }}</h3>
         <ArrowUpRight aria-hidden="true" />
       </RouterLink>
