@@ -1,7 +1,12 @@
 <template>
   <div
     id="app"
-    :class="{ 'qshan-store': isClassicStore, 'qshan-store--street': showHomeStreet, 'qshan-store--catalog-street': showCatalogStreet }"
+    :class="{
+      'storefront-pixel-type': !isResellerConsole,
+      'qshan-store': isClassicStore,
+      'qshan-store--street': showHomeStreet,
+      'qshan-store--catalog-street': showCatalogStreet,
+    }"
     class="min-h-screen bg-background text-foreground flex flex-col"
   >
     <!-- 首次访问还不知道站点用哪套模板时先不渲染外壳，等配置返回（见 shellReady） -->

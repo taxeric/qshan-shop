@@ -15,17 +15,12 @@
    说明: 页面已全量改用 shadcn 组件 + Tailwind utility。本文件只保留
          「设计令牌层」——vault 调色板 + 把 shadcn 的 --ui-* 在 .vault-scope
          内覆盖成 vault 配色（utility/组件自动 vault 化）+ 基础元素样式。
-         旧的语义类(.btn/.pcard/.pill/.v-nav…)已删除。
-         字体已改为本地自托管（@fontsource），引入位置见 VaultLayout.vue，
-         不再依赖任何在线 CDN。
+   旧的语义类(.btn/.pcard/.pill/.v-nav…)已删除。
    ========================================================================= */
 
 /* ---------- Tokens: 亮色（默认） ---------- */
 .vault-scope,
 body.vault-tokens {
-  --font-head: "Rubik", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-body: "Nunito Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
-
   --bg: #f6f6fb;
   --bg-warm: #edecf6;
   --surface: #ffffff;
@@ -116,7 +111,6 @@ body.vault-tokens {
 .vault-scope {
   background: var(--bg);
   color: var(--ink);
-  font-family: var(--font-body);
   font-size: 16px;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
@@ -170,7 +164,6 @@ body.vault-tokens {
   .vault-scope h2,
   .vault-scope h3,
   .vault-scope h4 {
-    font-family: var(--font-head);
     font-weight: 700;
     line-height: 1.1;
     margin: 0;

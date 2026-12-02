@@ -49,20 +49,11 @@
   --ui-shadow-3: 4px 4px 0 #070c14;
   --ui-shadow-soft: var(--ui-shadow-1);
   --ui-shadow-card: var(--ui-shadow-2);
-  --qshan-body-font: Verdana, Tahoma, "PingFang SC", "Microsoft YaHei", sans-serif;
-  --qshan-heading-font: "Trebuchet MS", Verdana, "PingFang SC", "Microsoft YaHei", sans-serif;
-  --qshan-pixel-font: "Bitcount Prop Single", ui-monospace, monospace;
   --qshan-bevel: inset 0 1px #d9eaff28, inset 0 -1px #0509106b;
   --qshan-strip: linear-gradient(#2b425b, #1c3046);
   --qshan-cover-surface: repeating-linear-gradient(
     0deg, #a9c7e30b 0 1px, transparent 1px 5px
   ), #101d2b;
-}
-
-.qshan-store,
-:root:has(.qshan-store) body > :is([role='dialog'], [role='alertdialog']),
-:root:has(.qshan-store) body .qshan-quick-buy {
-  font-family: var(--qshan-body-font);
 }
 
 .qshan-store {
@@ -166,7 +157,6 @@
   min-width: 0;
   max-width: 17rem;
   gap: .65rem;
-  font-family: var(--qshan-heading-font);
   font-size: 1.22rem;
   line-height: 1;
   font-weight: 700;
@@ -281,7 +271,6 @@
 
 .qshan-hero h1 {
   max-width: 15em;
-  font-family: var(--qshan-heading-font);
   font-size: clamp(2.15rem, 4.4vw, 3.8rem);
   font-weight: 700;
   line-height: 1.1;
@@ -426,7 +415,6 @@
 .qshan-catalog-header h1,
 .qshan-catalog-header h2,
 .qshan-journal h2 {
-  font-family: var(--qshan-heading-font);
   font-size: clamp(1.3rem, 2.2vw, 1.85rem);
   line-height: 1.12;
   font-weight: 650;
@@ -599,7 +587,6 @@
 }
 
 .qshan-group-heading h2 {
-  font-family: var(--qshan-heading-font);
   letter-spacing: 0;
 }
 
@@ -739,7 +726,7 @@
 }
 
 .qshan-package-mark {
-  font-family: var(--qshan-pixel-font);
+  font-family: "Bitcount Prop Single", var(--storefront-font);
   font-size: .95rem;
   font-weight: 500;
   line-height: 1;
@@ -831,7 +818,6 @@
 }
 
 .qshan-product-card h3 {
-  font-family: var(--qshan-heading-font);
   line-height: 1.4;
   font-size: .98rem;
   font-weight: 600;
@@ -1226,7 +1212,6 @@
 .qshan-detail-overview h1 {
   margin-top: .45rem;
   max-width: 20em;
-  font-family: var(--qshan-heading-font);
   font-size: clamp(1.65rem, 3.5vw, 3.15rem);
   font-weight: 700;
   letter-spacing: -.04em;
@@ -1247,7 +1232,7 @@
 
 .qshan-store :is(.qshan-digits, .qshan-cart-count, .qshan-step-index, .qshan-purchase-bar .theme-price-sm, .qshan-payable-amount),
 :root:has(.qshan-store) .qshan-quick-price > :first-child {
-  font-family: var(--qshan-pixel-font);
+  font-family: "Bitcount Prop Single", var(--storefront-font);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
@@ -1276,7 +1261,7 @@
 }
 
 .qshan-price-ticket > span {
-  font-family: var(--qshan-body-font);
+  font-family: var(--storefront-font);
 }
 
 .qshan-detail-price:has(.theme-price-original) .qshan-price-ticket {
@@ -1438,5 +1423,4 @@
 :root:has(.qshan-store) .qshan-drawer {
   border-color: var(--ui-border-strong);
   box-shadow: -3px 0 #070c14;
-  font-family: var(--qshan-body-font);
 }

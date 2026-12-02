@@ -4,6 +4,41 @@
 
 @custom-variant dark (&:where(.dark, .dark *, :root:has(.qshan-store) *));
 
+/* Fusion Pixel Font 12px Proportional, v2026.11.10. Licenses are shipped in public/fusion-pixel. */
+@font-face {
+  font-family: "Fusion Pixel SC";
+  src: url("./assets/qshan/fusion-pixel-12px-proportional-zh_hans.otf.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Fusion Pixel TC";
+  src: url("./assets/qshan/fusion-pixel-12px-proportional-zh_tw.otf.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Apply on body so dialogs and menus teleported out of the app inherit the same font. */
+body:has(.storefront-pixel-type) {
+  --storefront-pixel-face: "Fusion Pixel SC";
+  --storefront-font: var(--storefront-pixel-face), system-ui, sans-serif;
+  --font-sans: var(--storefront-font);
+  --font-mono: var(--storefront-pixel-face), ui-monospace, monospace;
+  --default-mono-font-family: var(--font-mono);
+  font-family: var(--storefront-font);
+}
+
+body:lang(zh-TW):has(.storefront-pixel-type) {
+  --storefront-pixel-face: "Fusion Pixel TC";
+}
+
+body:has(.storefront-pixel-type) :is(.prose, .theme-prose) :is([style*="font-family" i], font[face]) {
+  font-family: var(--storefront-font) !important;
+}
+
 /*
  * Theme tokens mapped to CSS variables.
  * Uses `inline` so utilities emit var(--ui-*) directly — dark mode
@@ -355,7 +390,7 @@ html[data-telegram-mini-app="true"] body {
     letter-spacing: -0.02em;
     line-height: 1.1;
     color: var(--ui-price-primary);
-    font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+    font-family: var(--storefront-pixel-face, ui-monospace), SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
   }
 
   .theme-price-sm {
@@ -365,7 +400,7 @@ html[data-telegram-mini-app="true"] body {
     letter-spacing: -0.01em;
     line-height: 1.2;
     color: var(--ui-price-primary);
-    font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+    font-family: var(--storefront-pixel-face, ui-monospace), SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
   }
 
   .theme-price-promotion {
